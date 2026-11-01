@@ -1,7 +1,67 @@
 """MarketForge AI — Structured Logging."""
 from __future__ import annotations
+
+import logging
+import re
+from typing import Any
+
 import structlog
+
 from marketforge.config.settings import settings
+
+_REDACTED = "[REDACTED]"
+
+# A field is secret if any "_"-separated segment of its name is one of these.
+# Segment matching keeps e.g. `tokens_used` / `cache_key` readable.
+_SECRET_SEGMENTS = frozenset({
+    "password", "passwd", "secret", "token", "apikey", "authorization", "credential", "credentials",
+})
+
+# Secrets embedded in free text (event strings, error messages, tracebacks).
+# Each pattern keeps group "keep" and replaces the rest of the match.
+_TEXT_SECRET_PATTERNS = (
+    # scheme://user:password@host
+    re.compile(r"(?P<keep>[a-z][a-z0-9+.-]*://[^:/@\s]*:)[^@\s]+(?=@)", re.IGNORECASE),
+    # ?key=… / &api_key=… / &access_token=…  (Gemini REST passes the key as ?key=)
+    re.compile(
+        r"(?P<keep>[?&](?:key|api_key|apikey|token|access_token|password)=)[^&\s\"']+",
+        re.IGNORECASE,
+    ),
+    # Authorization: Bearer …
+    re.compile(r"(?P<keep>\bBearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE),
+)
+
+# Chatty stdlib loggers that log full request URLs (which can carry ?key=) at INFO
+_QUIET_STDLIB_LOGGERS = ("httpx", "httpcore", "urllib3")
+
+
+def _is_secret_field(name: str) -> bool:
+    lowered = name.lower()
+    return "api_key" in lowered or not _SECRET_SEGMENTS.isdisjoint(lowered.split("_"))
+
+
+def _redact_text(text: str) -> str:
+    for pattern in _TEXT_SECRET_PATTERNS:
+        text = pattern.sub(rf"\g<keep>{_REDACTED}", text)
+    return text
+
+
+def _redact_value(value: Any) -> Any:
+    if isinstance(value, str):
+        return _redact_text(value)
+    if isinstance(value, dict):
+        return {
+            k: _REDACTED if isinstance(k, str) and _is_secret_field(k) else _redact_value(v)
+            for k, v in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return type(value)(_redact_value(v) for v in value)
+    return value
+
+
+def redact_secrets(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
+    """structlog processor: mask secret-named fields and secrets embedded in any string value."""
+    return _redact_value(event_dict)
 
 
 def setup_logging() -> None:
@@ -10,6 +70,9 @@ def setup_logging() -> None:
         structlog.processors.add_log_level,
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.StackInfoRenderer(),
+        # Render tracebacks to text BEFORE redaction so exception messages are scrubbed too
+        structlog.processors.format_exc_info,
+        redact_secrets,
     ]
     if settings.log_format == "json":
         processors.append(structlog.processors.JSONRenderer())
@@ -19,9 +82,11 @@ def setup_logging() -> None:
     structlog.configure(
         processors=processors,
         wrapper_class=structlog.make_filtering_bound_logger(
-            getattr(__import__("logging"), settings.log_level.upper(), 20)
+            getattr(logging, settings.log_level.upper(), logging.INFO)
         ),
         context_class=dict,
         logger_factory=structlog.PrintLoggerFactory(),
         cache_logger_on_first_use=True,
     )
+    for name in _QUIET_STDLIB_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
