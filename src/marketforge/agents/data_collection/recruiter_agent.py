@@ -18,7 +18,9 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
+from marketforge.connectors.ids import stable_job_id
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import detect_salary_currency, extract_salary, is_ai_ml_relevant
 
@@ -107,6 +109,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         if not settings.sources.tavily_api_key:
             logger.warning("recruiter_boards.no_tavily_key")
+            record_missing_key("TAVILY_API_KEY")
             return {"jobs": [], "agency_stats": {}}
 
         try:
@@ -124,6 +127,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
             for query in agency["queries"][:2]:  # 2 queries per agency to save quota
                 try:
                     results = client.search(query=query, max_results=8, search_depth="basic")
+                    record_status(200, "tavily")
                     for r in results.get("results", []):
                         job = self._parse_result(r, agency["name"])
                         if job and self._is_relevant(job):
@@ -132,6 +136,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
                                 seen.add(key)
                                 agency_jobs.append(job)
                 except Exception as exc:
+                    record_error(exc, "tavily")
                     logger.warning("recruiter_boards.query_error",
                                    agency=agency["name"], error=str(exc))
 
@@ -172,7 +177,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
             desc = f"Salary from £{sal_min:,.0f}\n\n{content}"
 
         return RawJob(
-            job_id=f"rec_{hash(url) & 0xFFFFFFFF}",
+            job_id=stable_job_id("rec", url),
             title=clean_title,
             company=company,
             location=location,

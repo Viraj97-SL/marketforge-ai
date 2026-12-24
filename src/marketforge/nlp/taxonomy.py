@@ -740,6 +740,54 @@ def is_ai_ml_relevant(title: str, description: str = "") -> bool:
     return role != "other"
 
 
+# ── Title-only gate for direct company boards ────────────────────────────────
+# At an AI company every advert mentions LLMs, so the description says nothing
+# about the role. Commercial job names are matched as whole phrases, never as a
+# bare domain word, so "Data Scientist, Marketing" is still a data scientist.
+_COMMERCIAL_ROLE_RE = re.compile(
+    r"\b(?:account\s+(?:executive|manager|director|lead)|accountant|counsel|lawyer|paralegal|"
+    r"sales\s+(?:manager|director|executive|lead|engineer|development|representative|specialist|associate)|"
+    r"head\s+of\s+(?:sales|marketing|people|talent|legal|finance|communications|partnerships)|"
+    r"(?:product\s+|growth\s+|content\s+|field\s+)?marketing\s+(?:manager|lead|director|specialist|associate|executive)|"
+    r"recruit(?:er|ment|ing)|talent|people\s+partner|customer\s+success|partnerships?|"
+    r"business\s+development|go[- ]to[- ]market|gtm|communications|copywriter|"
+    r"(?:executive|personal|administrative|legal|office)\s+(?:assistant|manager|partner)|"
+    r"chief\s+of\s+staff|payroll|procurement|account\s+development)\b",
+    re.I,
+)
+_RESEARCH_ENGINEER_RE = re.compile(r"\bresearch\s+engineer", re.I)
+_TITLE_SPLIT_RE = re.compile(r"\s*[,|(:–—]\s*|\s+-\s+")
+
+
+def _has_ai_signal(title: str) -> bool:
+    lowered = title.lower()
+    return (
+        any(kw in lowered for kw in _AI_ML_POSITIVE_KEYWORDS)
+        or bool(_STANDALONE_AI_ML_RE.search(title))
+        or bool(_RESEARCH_ENGINEER_RE.search(title))
+        or classify_role(title)[0] != "other"
+    )
+
+
+def is_ai_ml_title(title: str) -> bool:
+    """
+    True when the title alone names an AI, ML or data role.
+
+    "Account Executive, Machine Learning" sells it and "Machine Learning
+    Engineer, Sales Engineering Tools" builds it, so a commercial phrase after
+    the first separator only counts when the first part is not an AI role.
+    """
+    title = (title or "").strip()
+    if not title or any(p.search(title) for p in _NEGATIVE_TITLE_PATTERNS):
+        return False
+    head = _TITLE_SPLIT_RE.split(title, maxsplit=1)[0]
+    if _COMMERCIAL_ROLE_RE.search(head):
+        return False
+    if _has_ai_signal(head):
+        return True
+    return _has_ai_signal(title) and not _COMMERCIAL_ROLE_RE.search(title)
+
+
 # ── Sponsorship & startup detectors ──────────────────────────────────────────
 _SPONSOR_POS = [
     re.compile(r"visa\s+sponsor", re.I),

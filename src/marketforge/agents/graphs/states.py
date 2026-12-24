@@ -47,6 +47,7 @@ class DataCollectionState(TypedDict, total=False):
     raw_jobs:        Annotated[list[dict], operator.add]
     source_counts:   Annotated[dict[str, int], _merge_dicts]
     source_errors:   Annotated[dict[str, str], _merge_dicts]
+    source_outcomes: Annotated[dict[str, Any], _merge_dicts]   # source → Outcome
 
     # Set by deduplication node
     deduped_jobs:    list[dict]

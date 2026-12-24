@@ -23,6 +23,20 @@ from marketforge.models.job import RawJob
 logger = structlog.get_logger(__name__)
 
 
+def _listed_separately(first: RawJob, second: RawJob) -> bool:
+    """
+    True for two differently titled postings on a company's own board.
+
+    Near-duplicate checks exist for adverts copied between job sites. A company
+    listing "Research Engineer - Robotics" and "Research Engineer - Space" has
+    two vacancies, and the similarity checks used to drop one of them.
+    """
+    return (
+        first.source == second.source == "ats_direct"
+        and first.title.lower().strip() != second.title.lower().strip()
+    )
+
+
 class DeduplicationCoordinatorAgent(DeepAgent):
     """
     Deep Agent for cross-source deduplication.
@@ -98,7 +112,8 @@ class DeduplicationCoordinatorAgent(DeepAgent):
         # ── Cross-run dedup via store ─────────────────────────────────────────
         from marketforge.memory.postgres import DedupStore
         store = DedupStore()
-        new_jobs = store.filter_new(after_sbert)
+        # Not marked as seen here: persistence.py does that once a job is stored.
+        new_jobs = store.unseen(after_sbert)
 
         # Overlap data for reflect()
         overlap_data = self._compute_overlap(raw_jobs, new_jobs)
@@ -132,7 +147,7 @@ class DeduplicationCoordinatorAgent(DeepAgent):
         def jaccard_approx(sig1: list[int], sig2: list[int]) -> float:
             return sum(a == b for a, b in zip(sig1, sig2)) / len(sig1)
 
-        seen: list[tuple[str, list[int]]] = []
+        seen: list[tuple[RawJob, list[int]]] = []
         deduped: list[RawJob] = []
 
         for job in jobs:
@@ -142,13 +157,13 @@ class DeduplicationCoordinatorAgent(DeepAgent):
                 continue
             sig = minhash_sig(title_sh)
             duplicate = False
-            for prev_company, prev_sig in seen:
-                if prev_company == job.company:
+            for prev, prev_sig in seen:
+                if prev.company == job.company and not _listed_separately(prev, job):
                     if jaccard_approx(sig, prev_sig) > 0.80:
                         duplicate = True
                         break
             if not duplicate:
-                seen.append((job.company, sig))
+                seen.append((job, sig))
                 deduped.append(job)
 
         return deduped, len(jobs) - len(deduped)
@@ -191,11 +206,11 @@ class DeduplicationCoordinatorAgent(DeepAgent):
 
         import numpy as np
         remove_idx: set[int] = set()
-        for i, (idx_i, _) in enumerate(multi):
+        for i, (idx_i, job_i) in enumerate(multi):
             if idx_i in remove_idx:
                 continue
-            for j, (idx_j, _) in enumerate(multi):
-                if i >= j or idx_j in remove_idx:
+            for j, (idx_j, job_j) in enumerate(multi):
+                if i >= j or idx_j in remove_idx or _listed_separately(job_i, job_j):
                     continue
                 cosine = float(np.dot(embeddings[i], embeddings[j]))
                 if cosine > 0.97:

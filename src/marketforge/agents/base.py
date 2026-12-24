@@ -174,6 +174,10 @@ class DeepAgent(ABC):
             logger.info(f"{self.agent_id}.execute.done", result_keys=list(result.keys()))
 
         except Exception as exc:
+            # Without this a crashed job source looks like one with no vacancies.
+            from marketforge.agents.data_collection.source_health import record_crash
+
+            record_crash(exc)
             state["consecutive_failures"] = state.get("consecutive_failures", 0) + 1
             logger.error(
                 f"{self.agent_id}.execute.error",
