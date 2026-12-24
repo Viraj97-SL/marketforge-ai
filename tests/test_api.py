@@ -219,8 +219,8 @@ class TestMarketSalaryEndpoint:
             for i in range(MIN_SALARY_SAMPLE_SIZE):
                 conn.execute(text("""
                     INSERT OR IGNORE INTO jobs
-                      (job_id, dedup_hash, title, company, location, salary_min, salary_max, source)
-                    VALUES (:jid, :jid, 'ML Engineer', 'SeedCo', 'London', :low, :high, 'test')
+                      (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max, source)
+                    VALUES (:jid, :jid, 'test_run', 'ML Engineer', 'SeedCo', 'London', :low, :high, 'test')
                 """), {"jid": f"salary_seed_{i}", "low": 60_000 + i * 1_000, "high": 80_000 + i * 1_000})
 
     def test_salary_returns_200(self, client):
@@ -243,9 +243,9 @@ class TestJobsEndpointCurrency:
         with get_sync_engine().begin() as conn:
             conn.execute(text("""
                 INSERT OR IGNORE INTO jobs
-                  (job_id, dedup_hash, title, company, location, salary_min, salary_max,
+                  (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max,
                    salary_currency, source, scraped_at)
-                VALUES ('usd_job', 'usd_job', 'ML Engineer', 'UsdCo', 'London', 200000, 250000,
+                VALUES ('usd_job', 'usd_job', 'test_run', 'ML Engineer', 'UsdCo', 'London', 200000, 250000,
                         'USD', 'usd_source', :now)
             """), {"now": datetime.utcnow().isoformat()})
         [job] = client.get("/api/v1/jobs?source=usd_source").json()["jobs"]

@@ -58,9 +58,6 @@ class AdzunaConnector(JobSourceConnector):
         max_per_query: int = 50,
     ) -> list[RawJob]:
         jobs: list[RawJob] = []
-        if not (self._app_id and self._app_key):
-            record_missing_key("ADZUNA_APP_ID or ADZUNA_APP_KEY")
-            return jobs
         async with httpx.AsyncClient(timeout=settings.sources.request_timeout_s) as client:
             for query in queries:
                 if self._calls >= self.daily_quota:
@@ -212,6 +209,9 @@ class AdzunaDeepScoutAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         matrix: list[dict] = plan["query_matrix"]
         if not matrix:
+            return {"jobs": [], "yield_per_query": {}}
+        if not (settings.sources.adzuna_app_id and settings.sources.adzuna_app_key):
+            record_missing_key("ADZUNA_APP_ID or ADZUNA_APP_KEY")
             return {"jobs": [], "yield_per_query": {}}
 
         all_jobs: list[RawJob] = []

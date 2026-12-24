@@ -53,9 +53,6 @@ class ReedConnector(JobSourceConnector):
         max_per_query: int = 50,
     ) -> list[RawJob]:
         jobs: list[RawJob] = []
-        if not settings.sources.reed_api_key:
-            record_missing_key("REED_API_KEY")
-            return jobs
         async with httpx.AsyncClient(
             timeout=settings.sources.request_timeout_s,
             headers=self._headers,
@@ -175,6 +172,10 @@ class ReedDeepScoutAgent(DeepAgent):
         return {"queries": queries, "adaptive": adaptive}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+        if not settings.sources.reed_api_key:
+            record_missing_key("REED_API_KEY")
+            return {"jobs": [], "salary_per_query": {}, "total_per_query": {}}
+
         queries   = plan["queries"]
         all_jobs: list[RawJob] = []
         salary_per_query: dict[str, int] = {}

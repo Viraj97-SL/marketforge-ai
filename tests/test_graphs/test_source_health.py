@@ -141,3 +141,29 @@ class TestAdzunaSwitch:
 
         monkeypatch.setattr(settings.sources, "adzuna_enabled", False)
         assert sh.switched_off_sources() == {"adzuna"}
+
+
+class TestMissingKeys:
+    @pytest.mark.parametrize(
+        ("module", "agent", "setting"),
+        [
+            ("reed_agent", "ReedDeepScoutAgent", "reed_api_key"),
+            ("adzuna_agent", "AdzunaDeepScoutAgent", "adzuna_app_id"),
+        ],
+    )
+    async def test_missing_key_is_failed_and_makes_no_request(
+        self, monkeypatch, module, agent, setting
+    ):
+        import importlib
+
+        from marketforge.config.settings import settings
+
+        monkeypatch.setattr(settings.sources, setting, "")
+        cls = getattr(
+            importlib.import_module(f"marketforge.agents.data_collection.{module}"), agent
+        )
+        with sh.collect_fetches() as fetches:
+            result = await cls().execute(await cls().plan({}, {}), {})
+        outcome = sh.classify(len(result["jobs"]), fetches)
+        assert outcome.status == "failed"
+        assert setting.upper() in outcome.reason
