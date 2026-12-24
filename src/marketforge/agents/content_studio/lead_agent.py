@@ -15,7 +15,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
-from marketforge.utils.cost_tracker import CostTracker, CostTrackerCallback
+from marketforge.utils.cost_tracker import CostTracker
 
 logger = structlog.get_logger(__name__)
 
@@ -142,31 +142,15 @@ class WeeklyReportWriterAgent(DeepAgent):
         }
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        from marketforge.config.settings import settings
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage, SystemMessage
 
         snap   = plan["snapshot"]
         flags  = plan["insight_flags"]
         cost_t: CostTracker | None = state.get("_cost_tracker")
 
-        # ── Build LLM instances ───────────────────────────────────────────────
-        callbacks = []
-        if cost_t:
-            callbacks.append(CostTrackerCallback(cost_t, self.agent_id, self.department, settings.llm.fast_model))
-
-        flash = ChatGoogleGenerativeAI(
-            model=settings.llm.fast_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0.3,
-            callbacks=callbacks,
-        )
-        pro = ChatGoogleGenerativeAI(
-            model=settings.llm.deep_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0.2,
-            callbacks=callbacks,
-        )
+        flash = make_llm("fast", agent_name=self.agent_id, department=self.department, tracker=cost_t)
+        pro = make_llm("deep", agent_name=self.agent_id, department=self.department, tracker=cost_t)
 
         # ── Pass 1: contrarian insight (Flash) ────────────────────────────────
         contrarian_prompt = f"""Market data for week of {snap.get('week_start')}:
@@ -180,7 +164,7 @@ Find the ONE most counterintuitive observation."""
             SystemMessage(content=_CONTRARIAN_SYSTEM),
             HumanMessage(content=contrarian_prompt),
         ])
-        contrarian = contrarian_msg.content.strip()
+        contrarian = response_text(contrarian_msg)
 
         # ── Pass 2: full report (Pro) ─────────────────────────────────────────
         user_prompt = _NARRATIVE_USER.format(
@@ -200,7 +184,7 @@ Find the ONE most counterintuitive observation."""
             SystemMessage(content=_NARRATIVE_SYSTEM),
             HumanMessage(content=user_prompt),
         ])
-        draft = report_msg.content.strip()
+        draft = response_text(report_msg)
 
         logger.info(f"{self.agent_id}.execute.done", draft_words=len(draft.split()))
         return {"report_draft": draft, "contrarian": contrarian}

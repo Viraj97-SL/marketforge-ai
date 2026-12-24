@@ -1,0 +1,152 @@
+[
+  {
+    "fast": {
+      "model": "gemini-3.5-flash-lite",
+      "recall": 1.0,
+      "precision": 1.0,
+      "invalid_json": 0,
+      "mistakes": [],
+      "median_s": 8.8,
+      "usd": 0.00252
+    },
+    "deep": {
+      "model": "gemini-3.8-flash",
+      "usd": 0.03864,
+      "replies": [
+        {
+          "seconds": 19.4,
+          "words": 290,
+          "unsupported_pounds": [],
+          "text": "CURRENT MARKET POSITION\nYou possess the foundational competencies in Python and SQL that appear among the most demanded skills in the market, positioning you near the twenty-fifth percentile salary benchmark of £42,000 for junior roles. However, missing core engineering and modelling requirements such as PyTorch, AWS, and Docker leaves critical gaps that restrict your competitiveness, especially given the low market-wide sponsorship rate of 12.5 percent.\n\nTOP SKILL INVESTMENTS\nTo advance toward the market median salary benchmark of £52,000, your first priority should be mastering PyTorch, which represents the primary deep learning framework demanded across current listings. Next, investing in AWS is vital to transition your local pandas and SQL workflows into scalable cloud environments sought by employers. Finally, learning Docker will resolve your deployment gap, ensuring you can package, containerize, and share reproducible machine learning environments alongside your core Python code.\n\nSECTOR OPPORTUNITIES\nYour current command of SQL, Python, and pandas provides an immediate advantage in sectors driven primarily by structured relational databases and tabular reporting, such as financial analytics, business intelligence consulting, and supply chain operations. These sectors place high immediate value on solid data extraction and exploratory analysis before deploying complex modelling pipelines, providing an ideal environment to leverage your existing strengths while building production skills.\n\n90-DAY ACTION PLAN\nDuring the first thirty days, build upon your Python foundation by training and evaluating foundational deep learning models using PyTorch on structured datasets. Across days thirty-one to sixty, learn Docker fundamentals to containerize your PyTorch and pandas code, ensuring your projects reflect modern engineering standards. In the final thirty days, deploy your containerized applications to AWS environments, while focusing your job applications on roles that do not require visa sponsorship to align with the competitive 12.5 percent market availability."
+        },
+        {
+          "seconds": 21.5,
+          "words": 309,
+          "unsupported_pounds": [],
+          "text": "CURRENT MARKET POSITION\nWith core proficiencies in Python, PyTorch, Docker, and Kubernetes, your profile aligns directly with several of the most sought-after skills for UK Machine Learning Engineers, positioning you competitively between the market median of £88,000 and the seventy-fifth percentile of £110,000. However, the absence of specialized experiment tracking and broader cloud infrastructure tooling leaves key gaps against current job requirements.\n\nTOP SKILL INVESTMENTS\nYour primary focus should be mastering MLflow, which is identified as an immediate skill gap and a top-demanded technology essential for managing the model lifecycle alongside your existing PyTorch capabilities. Next, you should prioritize cloud and infrastructure provisioning through Terraform and AWS, as these complement your Docker and Kubernetes foundation by enabling automated, scalable production environments. Finally, closing gaps in foundational data retrieval with SQL or modern application frameworks like LangChain will round out your profile against the high-frequency requirements observed in the market data.\n\nSECTOR OPPORTUNITIES\nYour senior-level background combining PyTorch with containerization and orchestration offers a distinct advantage in industries deploying complex, high-throughput machine learning workloads. You are well-positioned for organizations operating high-scale platform services that require real-time model serving and robust microservice architectures. Additionally, sectors running private or hybrid cloud infrastructures will value your deep understanding of Kubernetes and Docker for managing scalable, isolated production deployments.\n\n90-DAY ACTION PLAN\nDuring the first thirty days, focus on closing your primary tooling gap by integrating MLflow into your PyTorch workflows to build structured experiment tracking and model registry processes. In days thirty-one to sixty, broaden your operational scope by learning Terraform to provision container-ready cloud infrastructure, reinforcing your container orchestration background with automated deployment patterns. Over the final thirty days, consolidate these capabilities into an end-to-end production architecture project, while focusing your job search on the eighty-two percent of opportunities that do not require visa sponsorship to streamline your path to senior-level roles."
+        },
+        {
+          "seconds": 23.5,
+          "words": 289,
+          "unsupported_pounds": [],
+          "text": "CURRENT MARKET POSITION\nWhile your SQL expertise directly aligns with current market demand, your core backend stack in Java and Spring leaves a clear gap against primary AI engineering requirements. Targeting the mid-level market median of £70,000 requires actively bridging your backend foundations to the tooling prevalent across the sixty-one tracked benchmark roles.\n\nTOP SKILL INVESTMENTS\nYour primary investment must be Python, which serves as the foundational programming requirement for AI engineering roles and the prerequisite for demanded libraries like PyTorch. Next, developing proficiency in AWS is critical to translate your enterprise backend background into demanded cloud infrastructure and deployment environments. Finally, mastering LangChain directly addresses the prominent market gap for generative orchestration frameworks, allowing you to connect data layers to modern model interfaces.\n\nSECTOR OPPORTUNITIES\nYour foundation in Java, Spring, and SQL provides a distinct advantage in enterprise software sectors that are upgrading legacy backend architectures with artificial intelligence. Financial services and banking platforms also represent strong opportunities, as these environments rely heavily on relational database integrity and enterprise-grade Java backends while adopting machine learning workflows. Additionally, large-scale supply chain and logistics platforms value engineers who understand reliable data systems and can systematically integrate cloud AI services into existing corporate frameworks.\n\n90-DAY ACTION PLAN\nDuring the first thirty days, transition your enterprise programming skills to Python, focusing on modern language idioms and connecting Python scripts to relational databases using your established SQL expertise. Across days thirty-one to sixty, build practical implementations using LangChain and study retrieval-augmented generation architectures to address key generative AI skill gaps. In the final thirty days, package and deploy your projects on AWS, incorporating containerisation and pipeline concepts to demonstrate readiness for mid-level AI engineering positions within the £55,000 to £70,000 baseline compensation range."
+        },
+        {
+          "seconds": 22.7,
+          "words": 264,
+          "unsupported_pounds": [],
+          "text": "CURRENT MARKET POSITION\nAs an entry-level candidate entering the UK market without specified technical credentials, you face an immediate deficit against the dominant requirements for foundational data manipulation and programming proficiencies. With visa sponsorship across the UK AI market constrained at just 9.1%, rapidly validating your competence in core data engineering tools is essential to establishing domestic employability.\n\nTOP SKILL INVESTMENTS\nYour primary investment must be Python, as it ranks at the top of overall market demand and serves as the operational baseline for advanced ecosystem frameworks like PyTorch and LangChain. Concurrently, you must eliminate your gap in SQL, which represents a non-negotiable requirement across all engineering tiers for relational data extraction, transformation, and database management. Finally, targeting Apache Spark will resolve a critical gap in distributed computing, providing you with the practical capability to process high-volume data streams alongside orchestration systems.\n\nSECTOR OPPORTUNITIES\nGiven the technical ecosystem outlined in the market data, accessible opportunities exist within organizations expanding core cloud data infrastructure using AWS and SQL. Additional viability lies in machine learning engineering environments where teams require foundational data pipelines to feed modeling platforms that utilize PyTorch, MLflow, and LangChain.\n\n90-DAY ACTION PLAN\nBegin the first month by mastering Python programming fundamentals and writing complex data extraction queries in SQL. In the second month, focus on distributed processing and workflow orchestration by engineering data pipelines using Apache Spark and Airflow. Conclude the final thirty days by containerizing your completed pipeline projects with Docker and hosting them on AWS, ensuring your practical portfolio directly mirrors the deployment and cloud skills demanded by current employers."
+        },
+        {
+          "seconds": 24.9,
+          "words": 307,
+          "unsupported_pounds": [],
+          "text": "CURRENT MARKET POSITION\nYour advanced computational toolkit in Python, JAX, C++, and CUDA places you in a highly competitive position for mid-level Research Scientist roles, bridging deep algorithmic research with high-performance hardware execution. With UK market benchmarks showing a median salary of £82,000 and reaching £120,000 at the 75th percentile, your specialized acceleration skills align strongly with the upper tier of technical demand.\n\nTOP SKILL INVESTMENTS\nTo fully align with current employer requirements, you should prioritize acquiring PyTorch, AWS, and Docker, which are all identified as top demanded skills for Research Scientists. Adding PyTorch is critical, as it dominates baseline research demand and provides an essential counterpart to your JAX expertise. Concurrently, developing competence in AWS and Docker addresses the clear market necessity for researchers capable of containerizing complex models and orchestrating experiments across scalable cloud infrastructure.\n\nSECTOR OPPORTUNITIES\nYour proficiency in CUDA, C++, and JAX provides a substantial advantage in large-scale foundation model research, where training efficiency and custom hardware acceleration are primary bottlenecks. High-performance AI systems engineering presents another natural fit, allowing you to optimize training and inference runtimes beyond standard Python implementations. Furthermore, computational research organizations focusing on complex simulation and distributed AI infrastructure offer high demand for your specific combination of low-level systems programming and machine learning expertise.\n\n90-DAY ACTION PLAN\nIn the first thirty days, translate core deep learning workflows from JAX into PyTorch to address the primary research framework requirement while highlighting your comparative framework knowledge. During the second month, package your C++ and CUDA accelerated code into Docker containers and deploy test training pipelines on AWS to demonstrate practical cloud reproducibility. In the final thirty days, integrate experiment logging using tools like MLflow, then begin applying to mid-level Research Scientist roles aligned with the £82,000 benchmark, factoring in the 31.0% UK sponsorship rate if international visa support is a consideration."
+        }
+      ]
+    }
+  },
+  {
+    "fast": {
+      "model": "gemini-2.5-flash",
+      "recall": 0.0,
+      "precision": 0.0,
+      "invalid_json": 20,
+      "mistakes": [
+        "missed Haystack",
+        "missed Milvus",
+        "missed BentoML",
+        "missed Ray Serve",
+        "missed vLLM",
+        "missed TensorRT",
+        "missed Great Expectations",
+        "missed Dagster",
+        "missed Delta Lake",
+        "missed ROS2",
+        "missed Isaac Sim",
+        "missed OpenUSD",
+        "missed Polars",
+        "missed DuckDB",
+        "missed Ibis",
+        "missed Weaviate",
+        "missed Qdrant",
+        "missed LlamaIndex",
+        "missed Triton",
+        "missed CUDA",
+        "missed OpenCL",
+        "missed Stan",
+        "missed PyMC",
+        "missed NumPyro",
+        "missed Argo Workflows",
+        "missed Helm",
+        "missed Istio",
+        "missed DVC",
+        "missed Kedro",
+        "missed Feast",
+        "missed OR-Tools",
+        "missed Gurobi",
+        "missed CPLEX",
+        "missed Label Studio",
+        "missed Detectron2",
+        "missed Albumentations",
+        "missed LoRA",
+        "missed DPO",
+        "missed GPTQ",
+        "missed ClickHouse",
+        "missed Trino",
+        "missed Apache Iceberg",
+        "missed Pulumi",
+        "missed Vertex AI",
+        "missed Azure ML",
+        "missed Streamlit",
+        "missed Gradio",
+        "missed Plotly Dash",
+        "missed Kaldi",
+        "missed ESPnet",
+        "missed Whisper",
+        "missed Optuna",
+        "missed CatBoost",
+        "missed SHAP",
+        "missed Langfuse"
+      ],
+      "median_s": 4.5,
+      "usd": 0.0
+    },
+    "deep": {
+      "model": "gemini-2.5-pro",
+      "usd": 0.0,
+      "replies": [
+        {
+          "seconds": 2.0,
+          "words": 2,
+          "unsupported_pounds": [],
+          "text": "ERROR GoogleModelNotFoundError"
+        },
+        {
+          "seconds": 1.8,
+          "words": 2,
+          "unsupported_pounds": [],
+          "text": "ERROR GoogleModelNotFoundError"
+        },
+        {
+          "seconds": 1.5,
+          "words": 2,
+          "unsupported_pounds": [],
+          "text": "ERROR GoogleModelNotFoundError"
+        },
+        {
+          "seconds": 1.3,
+          "words": 2,
+          "unsupported_pounds": [],
+          "text": "ERROR GoogleModelNotFoundError"
+        },
+        {
+          "seconds": 1.2,
+          "words": 2,
+          "unsupported_pounds": [],
+          "text": "ERROR GoogleModelNotFoundError"
+        }
+      ]
+    }
+  }
+]

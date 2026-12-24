@@ -385,19 +385,21 @@ Candidate terms: {terms}
         if cached:
             return cached.get("skills", [])
 
-        try:
-            from langchain_google_genai import ChatGoogleGenerativeAI
-            from langchain_core.messages import HumanMessage
-            from marketforge.config.settings import settings
+        from marketforge.utils.cost_tracker import active_cost_tracker
 
-            llm = ChatGoogleGenerativeAI(
-                model=settings.llm.fast_model,
-                google_api_key=settings.llm.gemini_api_key,
-                temperature=0,
-            )
+        tracker = active_cost_tracker()
+        if tracker is not None and tracker.is_over_budget:
+            logger.warning("llm_gate.skipped_over_budget", candidates=len(candidate_terms))
+            return []
+
+        try:
+            from marketforge.llm import make_llm, response_text
+            from langchain_core.messages import HumanMessage
+
+            llm = make_llm("fast", agent_name="skill_gate3", department="nlp")
             prompt = self.PROMPT.format(terms=json.dumps(candidate_terms[:30]))
             response = llm.invoke([HumanMessage(content=prompt)])
-            raw = response.content.strip()
+            raw = response_text(response)
 
             # Clean markdown fences if present
             if "```" in raw:

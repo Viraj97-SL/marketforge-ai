@@ -224,7 +224,6 @@ async def synthesise_narrative(state: UserInsightsState) -> dict:
     Gemini Pro narrative synthesis.
     Prompt contains ONLY verified structured data — no raw user text injection.
     """
-    from marketforge.config.settings import settings
 
     user_skills = state.get("user_skills", [])
     target_role = state.get("target_role", "AI Engineer")
@@ -275,16 +274,12 @@ Write four sections:
     )
 
     try:
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage, SystemMessage
 
-        pro = ChatGoogleGenerativeAI(
-            model=settings.llm.deep_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0.3,
-        )
+        pro = make_llm("deep", agent_name="career_narrative", department="user_insights")
         resp = await pro.ainvoke([SystemMessage(content=_SYSTEM), HumanMessage(content=prompt)])
-        narrative = resp.content.strip()
+        narrative = response_text(resp)
     except Exception as exc:
         logger.error("user_insights.llm_failed", error=str(exc))
         narrative = "Career analysis temporarily unavailable. Please try again."

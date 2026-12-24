@@ -89,14 +89,13 @@ async def generate_contrarian(state: ContentStudioState) -> dict:
     pattern that a straightforward summary would miss.
     """
     import json
-    from marketforge.config.settings import settings
 
     snap = state.get("snapshot", {})
     if not snap:
         return {"contrarian_insight": "Insufficient data for contrarian analysis this week."}
 
     try:
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage, SystemMessage
 
         _SYSTEM = """You are a data analyst who finds counterintuitive patterns.
@@ -111,13 +110,9 @@ Sponsorship rate: {round((snap.get('sponsorship_rate') or 0)*100, 1)}%
 Remote rate: {round((snap.get('remote_rate') or 0)*100, 1)}%
 Find the ONE most counterintuitive observation."""
 
-        flash = ChatGoogleGenerativeAI(
-            model=settings.llm.fast_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0.3,
-        )
+        flash = make_llm("fast", agent_name="contrarian_insight", department="content_studio")
         msg = await flash.ainvoke([SystemMessage(content=_SYSTEM), HumanMessage(content=prompt)])
-        insight = msg.content.strip()
+        insight = response_text(msg)
         logger.info("content.contrarian.done", words=len(insight.split()))
         return {"contrarian_insight": insight}
 

@@ -6,7 +6,11 @@ and triggers a circuit-breaker if a single run exceeds the budget cap.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from typing import Any
 
 import structlog
@@ -16,12 +20,41 @@ from marketforge.config.settings import settings
 
 logger = structlog.get_logger(__name__)
 
-# Gemini pricing (USD per token) — update when pricing changes
-GEMINI_PRICING: dict[str, dict[str, float]] = {
-    "gemini-2.5-flash": {"input": 0.15  / 1_000_000,  "output": 0.60  / 1_000_000},
-    "gemini-2.5-pro":   {"input": 1.25  / 1_000_000,  "output": 10.00 / 1_000_000},
+_TOKENS_PER_MILLION = 1_000_000
+
+
+@dataclass(frozen=True)
+class Price:
+    """Standard-tier USD price per million tokens, from a given date."""
+
+    effective_from: date
+    input_per_m: float
+    output_per_m: float
+
+
+# Newest price last. Source: https://aistudio.google.com/docs/pricing (2026-12-24)
+GEMINI_PRICING: dict[str, tuple[Price, ...]] = {
+    "gemini-3.5-flash-lite": (Price(date.min, 0.30, 2.50),),
+    "gemini-3.8-flash": (
+        Price(date.min, 0.75, 3.75),
+        Price(date(2027, 1, 1), 1.50, 7.50),
+    ),
 }
-DEFAULT_PRICING = GEMINI_PRICING["gemini-2.5-flash"]
+# Used for models missing from the table: the dearest listed price, so an
+# unknown model trips the cost cap early instead of looking cheap.
+_UNKNOWN_MODEL_PRICE = max(
+    (price for prices in GEMINI_PRICING.values() for price in prices),
+    key=lambda price: price.output_per_m,
+)
+
+
+def price_for(model: str, on: date) -> Price:
+    """Return the price in force for a model on a date."""
+    prices = GEMINI_PRICING.get(model)
+    if prices is None:
+        logger.warning("cost_tracker.unknown_model", model=model)
+        return _UNKNOWN_MODEL_PRICE
+    return [price for price in prices if price.effective_from <= on][-1]
 
 
 @dataclass
@@ -49,8 +82,10 @@ class CostTracker:
 
     def record(self, agent_name: str, department: str, model: str,
                input_tokens: int, output_tokens: int) -> None:
-        pricing = GEMINI_PRICING.get(model, DEFAULT_PRICING)
-        cost    = input_tokens * pricing["input"] + output_tokens * pricing["output"]
+        price = price_for(model, datetime.now(UTC).date())
+        cost = (
+            input_tokens * price.input_per_m + output_tokens * price.output_per_m
+        ) / _TOKENS_PER_MILLION
 
         self._total_usd += cost
         self._entries.append(CostEntry(
@@ -121,13 +156,36 @@ class CostTracker:
             logger.warning("cost_tracker.persist.error", error=str(exc))
 
 
+_active_tracker: ContextVar[CostTracker | None] = ContextVar("active_cost_tracker", default=None)
+
+
+@contextmanager
+def use_cost_tracker(tracker: CostTracker) -> Iterator[CostTracker]:
+    """
+    Charge every LLM call made inside this block to one tracker.
+
+    Lets module-level code such as the skill-extraction gate share the run's
+    budget without passing a tracker through every function.
+    """
+    token = _active_tracker.set(tracker)
+    try:
+        yield tracker
+    finally:
+        _active_tracker.reset(token)
+
+
+def active_cost_tracker() -> CostTracker | None:
+    """Return the tracker set by use_cost_tracker(), if any."""
+    return _active_tracker.get()
+
+
 class CostTrackerCallback(BaseCallbackHandler):
     """
-    LangChain callback that auto-records token usage into a CostTracker.
-    Attach to any ChatGoogleGenerativeAI instance via the `callbacks` parameter.
+    LangChain callback that records token usage into a CostTracker.
+    Attached to every client by marketforge.llm.factory.make_llm().
     """
 
-    def __init__(self, tracker: CostTracker, agent_name: str, department: str, model: str) -> None:
+    def __init__(self, tracker: CostTracker | None, agent_name: str, department: str, model: str) -> None:
         super().__init__()
         self._tracker    = tracker
         self._agent_name = agent_name
@@ -135,15 +193,19 @@ class CostTrackerCallback(BaseCallbackHandler):
         self._model      = model
 
     def on_llm_end(self, response: Any, **kwargs: Any) -> None:  # type: ignore[override]
+        tracker = self._tracker or _active_tracker.get()
+        if tracker is None:
+            return
         try:
-            usage = getattr(response, "llm_output", {}) or {}
-            token_usage = usage.get("token_usage", {}) or {}
-            input_t  = token_usage.get("prompt_tokens", 0)
-            output_t = token_usage.get("completion_tokens", 0)
-            if input_t or output_t:
-                self._tracker.record(
-                    self._agent_name, self._department, self._model,
-                    input_t, output_t,
-                )
-        except Exception:
-            pass  # never crash the pipeline over telemetry
+            for generations in response.generations:
+                usage = getattr(generations[0].message, "usage_metadata", None) or {}
+                input_tokens = usage.get("input_tokens", 0)
+                output_tokens = usage.get("output_tokens", 0)
+                if input_tokens or output_tokens:
+                    tracker.record(
+                        self._agent_name, self._department, self._model,
+                        input_tokens, output_tokens,
+                    )
+        except Exception as exc:
+            # Telemetry must not break the pipeline, but losing it must be visible.
+            logger.warning("cost_tracker.usage_unreadable", model=self._model, error=str(exc))

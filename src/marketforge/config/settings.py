@@ -27,11 +27,11 @@ class LLMSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="", env_file=_ENV_FILE, extra="ignore")
 
     gemini_api_key: str = Field(validation_alias="GEMINI_API_KEY", default="")
-    fast_model:     str = "gemini-2.5-flash"
-    deep_model:     str = "gemini-2.5-pro"
+    fast_model:     str = "gemini-3.5-flash-lite"
+    deep_model:     str = "gemini-3.8-flash"
     cost_cap_usd:   float = 2.00
-    temperature:    float = 0.1
     max_retries:    int = 3
+    request_timeout_s: float = 60.0
 
 
 class SourceSettings(BaseSettings):
@@ -41,6 +41,9 @@ class SourceSettings(BaseSettings):
     adzuna_app_key: str = ""
     reed_api_key:   str = ""
     tavily_api_key: str = ""
+
+    # ADZUNA_ENABLED=false stops all calls to Adzuna.
+    adzuna_enabled: bool = True
 
     adzuna_daily_quota: int = 200
     reed_daily_quota:   int = 400
