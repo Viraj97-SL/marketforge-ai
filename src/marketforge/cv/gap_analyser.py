@@ -335,6 +335,7 @@ def _compute_skill_salary_uplift(conn, role_cat: str, jobs_t: str, skills_t: str
         FROM {skills_t} js
         JOIN {jobs_t} j ON j.job_id = js.job_id
         WHERE j.role_category = :role AND j.salary_midpoint IS NOT NULL
+          AND COALESCE(j.salary_currency, 'GBP') = 'GBP'
     """), {"role": role_cat}).fetchall()
 
     if not rows:

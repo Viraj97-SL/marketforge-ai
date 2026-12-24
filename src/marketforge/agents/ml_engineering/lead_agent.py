@@ -100,7 +100,9 @@ class FeatureEngineeringAgent(DeepAgent):
         # Fetch jobs without features
         with engine.connect() as conn:
             rows = conn.execute(text(f"""
-                SELECT j.job_id, j.title, j.description, j.salary_min, j.salary_max,
+                SELECT j.job_id, j.title, j.description,
+                       CASE WHEN COALESCE(j.salary_currency, 'GBP') = 'GBP' THEN j.salary_min END AS salary_min,
+                       CASE WHEN COALESCE(j.salary_currency, 'GBP') = 'GBP' THEN j.salary_max END AS salary_max,
                        j.is_startup, j.offers_sponsorship, j.role_category,
                        j.experience_level, j.location, j.source
                 FROM {jobs_t} j
@@ -623,6 +625,7 @@ class SalaryPredictionAgent(DeepAgent):
             labelled = conn.execute(text(f"""
                 SELECT COUNT(*) FROM {jobs_t}
                 WHERE salary_min IS NOT NULL AND salary_max IS NOT NULL
+                  AND COALESCE(salary_currency, 'GBP') = 'GBP'
             """)).scalar() or 0
 
         adaptive = state.get("adaptive_params", {})
@@ -652,6 +655,7 @@ class SalaryPredictionAgent(DeepAgent):
                 FROM {jobs_t} j
                 JOIN {feats_t} f ON j.job_id = f.job_id
                 WHERE j.salary_min IS NOT NULL AND j.salary_max IS NOT NULL
+                  AND COALESCE(j.salary_currency, 'GBP') = 'GBP'
                 LIMIT 2000
             """)).fetchall()
 

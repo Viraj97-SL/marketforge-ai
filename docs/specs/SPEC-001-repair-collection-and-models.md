@@ -126,7 +126,7 @@ Rollback: revert the commit and restore the previous pin. Models can also be cha
 
 | Requirement | Acceptance criteria | Planned tests | Status |
 |---|---|---|---|
-| FR-1 to FR-5, FR-11 | AC-1 to AC-5, AC-11 | `tests/test_connectors/test_ats_direct.py` | Not started |
-| FR-6, FR-7 | AC-6, AC-7 | `tests/test_graphs/test_data_collection_persistence.py` | Not started |
-| FR-8 to FR-10, FR-12 | AC-8 to AC-10, AC-12 | `tests/test_graphs/test_source_health.py` | Not started |
-| FR-13 to FR-17 | AC-13 to AC-16 | `tests/test_llm/test_factory.py` | Not started |
+| FR-1 to FR-5, FR-11 | AC-1 to AC-5, AC-11 | `tests/test_connectors/test_ats_direct.py` | Tests pass on CI |
+| FR-6, FR-7 | AC-6, AC-7 | `tests/test_graphs/test_data_collection_persistence.py` | Tests pass on CI |
+| FR-8 to FR-10, FR-12 | AC-8 to AC-10, AC-12 | `tests/test_graphs/test_source_health.py` | Tests pass on CI |
+| FR-13 to FR-17 | AC-13 to AC-16 | `tests/test_llm/test_factory.py` | Tests pass on CI |
