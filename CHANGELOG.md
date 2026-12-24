@@ -25,7 +25,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Job IDs no longer change on every restart. (SPEC-001)
 - Sources are paused and retried after repeated empty runs, not disabled for good. (SPEC-001)
 - Career pages no longer label every job "UK". (SPEC-001)
-- Salaries in other currencies are no longer shown as pounds in the jobs list. (SPEC-001)
+- Salaries in other currencies are no longer shown as pounds in the jobs list, or used as pounds in CV gap advice and the salary model. (SPEC-001)
 
 ### Removed
 - Unused `google-generativeai` package. (SPEC-001)

@@ -25,21 +25,21 @@
 ## Tasks
 
 ### Setup
-- [ ] **T0. Baseline.** Create a Python 3.11 environment, run the current tests and save the result. Fix the 2 failing salary tests by giving them test data, without weakening them.
+- [x] **T0. Baseline.** Create a Python 3.11 environment, run the current tests and save the result. Fix the 2 failing salary tests by giving them test data, without weakening them.
 
 ### Release A: models
-- [ ] **T1. Shared Gemini factory** (FR-13, FR-14, FR-15). One function builds the client with no `temperature`, and one reads text from either response shape. Tests: AC-13, AC-14.
-- [ ] **T2. Cost tracking** (FR-14, FR-16, NFR-5). Read token counts from the response, use dated prices, and apply the run's cost cap to skill extraction. Tests: AC-15.
-- [ ] **T3. Move every call site to the factory** (FR-13, FR-17). Remove the old package. A test fails if any code builds a Gemini client directly. Tests: AC-13, AC-16.
-- [ ] **T4. Compare models.** A fixed set of about 20 skill-extraction and 5 career-summary cases, saved in `docs/evals/`. Uses your Gemini key with invented profiles, never real CVs. **If results are worse, I stop and show you.**
+- [x] **T1. Shared Gemini factory** (FR-13, FR-14, FR-15). One function builds the client with no `temperature`, and one reads text from either response shape. Tests: AC-13, AC-14.
+- [x] **T2. Cost tracking** (FR-14, FR-16, NFR-5). Read token counts from the response, use dated prices, and apply the run's cost cap to skill extraction. Tests: AC-15.
+- [x] **T3. Move every call site to the factory** (FR-13, FR-17). Remove the old package. A test fails if any code builds a Gemini client directly. Tests: AC-13, AC-16.
+- [x] **T4. Compare models.** A fixed set of about 20 skill-extraction and 5 career-summary cases, saved in `docs/evals/`. Uses your Gemini key with invented profiles, never real CVs. **If results are worse, I stop and show you.**
 
 ### Release B: collection
-- [ ] **T5. Correct URLs and parsers** (FR-1, FR-3, FR-11). Greenhouse, Lever and Ashby, with stable IDs, real location, salary, currency, date and work model. Replace `hash()` in the other agents too. Tests: AC-1, AC-3, AC-11.
-- [ ] **T6. Verified company list** (FR-2). Find the right platform and name for each company we lost, and drop those with no public board. Tests: AC-2.
-- [ ] **T7. UK and title checks** (FR-4, FR-5). Include awkward cases: "Cambridge, MA", "London, Ontario", "Remote - EMEA", several locations in one advert, and "Account Executive, Machine Learning". Tests: AC-4, AC-5.
-- [ ] **T8. Refresh jobs seen again** (FR-6, FR-7). In the pipeline production runs, matching old and new IDs. Mark as seen only after saving. Tested on SQLite and PostgreSQL. Tests: AC-6, AC-7.
-- [ ] **T9. Source health** (FR-8, FR-9, FR-10). Outcomes, timed retry, and alerts for sharp drops. Old "disabled" entries are retried on the first run. Tests: AC-8, AC-9, AC-10.
-- [ ] **T10. Adzuna switch and label** (FR-12), plus the trend-chart note. Tests: AC-12.
+- [x] **T5. Correct URLs and parsers** (FR-1, FR-3, FR-11). Greenhouse, Lever and Ashby, with stable IDs, real location, salary, currency, date and work model. Replace `hash()` in the other agents too. Tests: AC-1, AC-3, AC-11.
+- [x] **T6. Verified company list** (FR-2). Find the right platform and name for each company we lost, and drop those with no public board. Tests: AC-2.
+- [x] **T7. UK and title checks** (FR-4, FR-5). Include awkward cases: "Cambridge, MA", "London, Ontario", "Remote - EMEA", several locations in one advert, and "Account Executive, Machine Learning". Tests: AC-4, AC-5.
+- [x] **T8. Refresh jobs seen again** (FR-6, FR-7). In the pipeline production runs, matching old and new IDs. Mark as seen only after saving. Tested on SQLite and PostgreSQL. Tests: AC-6, AC-7.
+- [x] **T9. Source health** (FR-8, FR-9, FR-10). Outcomes, timed retry, and alerts for sharp drops. Old "disabled" entries are retried on the first run. Tests: AC-8, AC-9, AC-10.
+- [x] **T10. Adzuna switch and label** (FR-12), plus the trend-chart note. Tests: AC-12.
 
 ### Finish
 - [ ] **T11. Review and release.** Code and security review, full tests, changelog, `LEARNINGS.md`, and a correction to `CLAUDE.md` about the copied files. Then release A, check it, and release B.

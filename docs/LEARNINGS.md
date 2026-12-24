@@ -19,3 +19,13 @@
 **Assumed:** `hash(url)` gives the same number each time.
 **Actually:** it is salted per process, so every worker restart gave every scraped job a new ID.
 **Now:** IDs use SHA-256.
+
+## 2026-12-24: A new data source changes what old queries mean (SPEC-001)
+**Assumed:** salary queries were safe, because the dashboard ones filter for pounds.
+**Actually:** the CV gap analyser and the salary model did not. Company boards bring dollar salaries, which they would have read as pounds.
+**Now:** all three queries filter by currency, with tests that add dollar jobs.
+
+## 2026-12-24: A green security scan that cannot fail (SPEC-001)
+**Assumed:** the CI "Security Scan" job checks our dependencies.
+**Actually:** its command ends in `|| true`, so it always passes. Running pip-audit by hand found known problems in chromadb, lightgbm, orjson and pillow.
+**Now:** not fixed yet. It belongs to the security phase.

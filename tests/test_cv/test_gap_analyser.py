@@ -211,3 +211,38 @@ class TestSalaryUplift:
         result = analyse_gaps(cv_skills=[], target_role="ml_engineer")
         kubeflow_gap = next(g for g in result.all_gaps if g.skill == "Kubeflow")
         assert kubeflow_gap.salary_basis == "rank_estimate"
+
+    def test_dollar_salaries_are_not_measured_as_pounds(self, salary_db):
+        from sqlalchemy import text
+
+        from marketforge.memory.postgres import get_sync_engine
+
+        with get_sync_engine().begin() as conn:
+            for i in range(12):
+                conn.execute(text(
+                    "INSERT INTO jobs (job_id, dedup_hash, run_id, title, company, role_category, "
+                    "source, salary_midpoint, salary_currency) VALUES "
+                    "(:jid, :jid, 'run1', 'ML Engineer', 'Acme', 'ml_engineer', 'test', 200000, 'USD')"
+                ), {"jid": f"usd-{i}"})
+                conn.execute(text(
+                    "INSERT INTO job_skills (job_id, skill, extraction_method) VALUES (:jid, 'JAX', 'gate1')"
+                ), {"jid": f"usd-{i}"})
+        result = analyse_gaps(cv_skills=[], target_role="ml_engineer")
+        jax_gap = next(g for g in result.all_gaps if g.skill == "JAX")
+        assert jax_gap.salary_basis == "rank_estimate"
+
+    async def test_salary_model_counts_only_pound_salaries(self, salary_db):
+        from sqlalchemy import text
+
+        from marketforge.agents.ml_engineering.lead_agent import SalaryPredictionAgent
+        from marketforge.memory.postgres import get_sync_engine
+
+        with get_sync_engine().begin() as conn:
+            for jid, currency in (("gbp-1", "GBP"), ("usd-1", "USD")):
+                conn.execute(text(
+                    "INSERT INTO jobs (job_id, dedup_hash, run_id, title, company, source, "
+                    "salary_min, salary_max, salary_currency) VALUES "
+                    "(:jid, :jid, 'run1', 'ML Engineer', 'Acme', 'test', 80000, 90000, :cur)"
+                ), {"jid": jid, "cur": currency})
+        plan = await SalaryPredictionAgent().plan({}, {})
+        assert plan["labelled_count"] == 1
