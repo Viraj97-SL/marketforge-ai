@@ -15,6 +15,7 @@ import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
@@ -66,6 +67,7 @@ class ReedConnector(JobSourceConnector):
                     self._calls += 1
                     await asyncio.sleep(0.3)
                 except Exception as exc:
+                    record_error(exc, "reed")
                     logger.error("reed.search_error", query=query[:40], error=str(exc))
         return jobs
 
@@ -79,6 +81,7 @@ class ReedConnector(JobSourceConnector):
         }
         resp = await client.get(REED_BASE, params=params)
         resp.raise_for_status()
+        record_status(resp.status_code, "reed")
         data = resp.json()
 
         jobs = []
@@ -169,6 +172,10 @@ class ReedDeepScoutAgent(DeepAgent):
         return {"queries": queries, "adaptive": adaptive}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+        if not settings.sources.reed_api_key:
+            record_missing_key("REED_API_KEY")
+            return {"jobs": [], "salary_per_query": {}, "total_per_query": {}}
+
         queries   = plan["queries"]
         all_jobs: list[RawJob] = []
         salary_per_query: dict[str, int] = {}

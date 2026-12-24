@@ -232,7 +232,6 @@ def task_generate_content_draft(**context) -> dict:
     import sys
     sys.path.insert(0, "/opt/airflow/src")
     from marketforge.utils.logger import setup_logging
-    from marketforge.config.settings import settings
     setup_logging()
 
     import structlog
@@ -265,16 +264,12 @@ Maximum 300 words. Do not use placeholder text."""
 
     draft = ""
     try:
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage
 
-        llm = ChatGoogleGenerativeAI(
-            model=settings.llm.fast_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0.3,
-        )
+        llm = make_llm("fast", agent_name="weekly_report", department="content_studio")
         response = llm.invoke([HumanMessage(content=prompt)])
-        draft    = response.content.strip()
+        draft    = response_text(response)
         log.info("content_draft.generated", chars=len(draft))
     except Exception as exc:
         log.error("content_draft.error", error=str(exc))

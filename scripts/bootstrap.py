@@ -102,19 +102,15 @@ def check_llm() -> bool:
         if not settings.llm.gemini_api_key:
             log.warning("bootstrap.llm.no_key")
             return False
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage
-        llm = ChatGoogleGenerativeAI(
-            model=settings.llm.fast_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0,
-        )
+        llm = make_llm("fast", agent_name="bootstrap_check", department="ops")
         resp = llm.invoke([HumanMessage(content="Reply with the single word: ready")])
-        ok   = "ready" in resp.content.lower()
+        ok   = "ready" in response_text(resp).lower()
         if ok:
             log.info("bootstrap.llm.ok", model=settings.llm.fast_model)
         else:
-            log.warning("bootstrap.llm.unexpected_response", response=resp.content[:50])
+            log.warning("bootstrap.llm.unexpected_response", response=response_text(resp)[:50])
         return ok
     except Exception as exc:
         log.error("bootstrap.llm.failed", error=str(exc))

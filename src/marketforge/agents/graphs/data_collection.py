@@ -23,6 +23,7 @@ can be retried without re-running the entire fan-out.
 from __future__ import annotations
 
 import asyncio
+import time
 import uuid
 from datetime import datetime
 from typing import Any
@@ -42,9 +43,19 @@ from marketforge.agents.data_collection.additional_agents import (
     CareerPagesDeepCrawlerAgent,
 )
 from marketforge.agents.data_collection.funding_news_agent import FundingNewsDeepDiscoveryAgent
+from marketforge.agents.data_collection.persistence import save_collection
+from marketforge.agents.data_collection.source_health import (
+    classify,
+    collect_fetches,
+    plan_sources,
+    record_crash,
+    switched_off_sources,
+    update_adaptive,
+    write_alerts,
+)
 from marketforge.agents.data_collection.recruiter_agent import RecruiterBoardsDeepAgent
 from marketforge.agents.data_collection.specialist_boards_agent import SpecialistBoardsDeepAgent
-from marketforge.memory.postgres import AgentStateStore, JobStore, PipelineRunStore
+from marketforge.memory.postgres import AgentStateStore, PipelineRunStore
 
 logger = structlog.get_logger(__name__)
 
@@ -74,27 +85,14 @@ async def plan_collection(state: DataCollectionState) -> dict:
     """
     Read the 4-week yield history from PostgreSQL agent state.
     Decide which sources to activate and build the shared scraper context.
-    Sources with 3+ consecutive zero-yield runs are skipped.
+    Sources that keep returning nothing are paused for a few days, then retried.
     """
     run_id = state.get("run_id") or str(uuid.uuid4())[:8]
     store  = AgentStateStore()
     db_state = store.load("data_collection_lead_v1", "data_collection")
     adaptive = db_state.get("adaptive_params", {})
 
-    source_yields: dict[str, list[int]] = adaptive.get("source_yields", {})
-    disabled: set[str] = set(adaptive.get("disabled_sources", []))
-
-    active_sources: list[str] = []
-    for src in _ALL_SOURCES:
-        if src in disabled:
-            logger.warning("data_collection.source_disabled", source=src)
-            continue
-        yields = source_yields.get(src, [])
-        if len(yields) >= 3 and all(y == 0 for y in yields[-3:]):
-            logger.warning("data_collection.source_degraded", source=src, recent_yields=yields[-3:])
-            disabled.add(src)
-            continue
-        active_sources.append(src)
+    active_sources, skipped = plan_sources(_ALL_SOURCES, adaptive, switched_off_sources())
 
     scraper_context = {
         "run_id":   run_id,
@@ -106,7 +104,7 @@ async def plan_collection(state: DataCollectionState) -> dict:
         "data_collection.plan.done",
         run_id=run_id,
         active=active_sources,
-        skipped=list(disabled),
+        skipped={src: why.reason for src, why in skipped.items()},
     )
     return {
         "run_id":         run_id,
@@ -117,6 +115,7 @@ async def plan_collection(state: DataCollectionState) -> dict:
         "raw_jobs":      [],
         "source_counts": {},
         "source_errors": {},
+        "source_outcomes": skipped,
     }
 
 
@@ -140,23 +139,29 @@ async def run_scraper(state: DataCollectionState) -> dict:
     agent_cls = _SCRAPER_FACTORY[source_name]
     agent = agent_cls()
 
-    try:
-        ctx    = state.get("scraper_context", {})
-        result = await agent.run(ctx)
-        jobs   = result.get("jobs", [])
-        logger.info("data_collection.scraper.done", source=source_name, jobs=len(jobs))
-        return {
-            "raw_jobs":      jobs,
-            "source_counts": {source_name: len(jobs)},
-            "source_errors": {},
-        }
-    except Exception as exc:
-        logger.error("data_collection.scraper.failed", source=source_name, error=str(exc))
-        return {
-            "raw_jobs":      [],
-            "source_counts": {source_name: 0},
-            "source_errors": {source_name: str(exc)},
-        }
+    started = time.monotonic()
+    error = ""
+    with collect_fetches() as fetches:
+        try:
+            result = await agent.run(state.get("scraper_context", {}))
+            jobs   = result.get("jobs", [])
+        except Exception as exc:
+            jobs, error = [], type(exc).__name__
+            record_crash(exc)
+            logger.error("data_collection.scraper.failed", source=source_name, error=str(exc))
+
+    outcome = classify(len(jobs), fetches)
+    logger.info(
+        "data_collection.source_outcome",
+        source=source_name, status=outcome.status, jobs=len(jobs), reason=outcome.reason,
+        duration_s=round(time.monotonic() - started, 1),
+    )
+    return {
+        "raw_jobs":        jobs,
+        "source_counts":   {source_name: len(jobs)},
+        "source_errors":   {source_name: error} if error else {},
+        "source_outcomes": {source_name: outcome},
+    }
 
 
 def dispatch_to_scrapers(state: DataCollectionState) -> list[Send]:
@@ -228,21 +233,10 @@ async def run_deduplication(state: DataCollectionState) -> dict:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 async def write_to_db(state: DataCollectionState) -> dict:
-    """Persist all deduplicated jobs to market.jobs via JobStore."""
-    job_store  = JobStore()
-    run_id     = state.get("run_id", "")
-    deduped    = state.get("deduped_jobs", [])
-    write_errs = 0
-
-    for job in deduped:
-        try:
-            job_store.upsert_job(job, run_id)
-        except Exception as exc:
-            write_errs += 1
-            logger.warning("data_collection.write_error", job_id=getattr(job, "job_id", "?"), error=str(exc))
-
-    if write_errs:
-        logger.warning("data_collection.write_errors_total", count=write_errs, total=len(deduped))
+    """Refresh jobs seen again and store the new ones."""
+    run_id  = state.get("run_id", "")
+    deduped = state.get("deduped_jobs", [])
+    saved   = save_collection(state.get("raw_jobs", []), deduped, run_id)
 
     # Record pipeline run
     try:
@@ -251,7 +245,7 @@ async def write_to_db(state: DataCollectionState) -> dict:
             run_id,
             "running",
             jobs_scraped=len(state.get("raw_jobs", [])),
-            jobs_new=len(deduped),
+            jobs_new=saved.saved,
         )
     except Exception:
         pass
@@ -270,28 +264,15 @@ async def reflect_collection(state: DataCollectionState) -> dict:
     - Warning → < 30 deduped jobs total
     - Good   → everything looks healthy
 
-    Updates adaptive_params (4-week yield history, disabled sources list)
+    Updates adaptive_params (recent yields and the health of each source)
     and persists them back to market.agent_state.
     """
     adaptive      = state.get("adaptive_params", {})
     source_counts = state.get("source_counts", {})
     deduped       = state.get("deduped_jobs", [])
 
-    source_yields: dict[str, list[int]] = adaptive.get("source_yields", {})
-    for src, count in source_counts.items():
-        hist = source_yields.get(src, [])
-        hist.append(count)
-        source_yields[src] = hist[-4:]  # keep last 4 runs
-
-    # Auto-disable sources with 3+ zero-yield runs
-    disabled = list(adaptive.get("disabled_sources", []))
-    for src, hist in source_yields.items():
-        if len(hist) >= 3 and all(y == 0 for y in hist[-3:]) and src not in disabled:
-            disabled.append(src)
-            logger.warning("data_collection.auto_disabled", source=src)
-
-    adaptive["source_yields"]    = source_yields
-    adaptive["disabled_sources"] = disabled
+    adaptive, alerts = update_adaptive(adaptive, source_counts, state.get("source_outcomes", {}))
+    write_alerts(alerts)
 
     n_active = len([c for c in source_counts.values() if c > 0])
     total    = len(deduped)

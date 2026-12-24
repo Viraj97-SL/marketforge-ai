@@ -7,7 +7,7 @@
 ![LangGraph](https://img.shields.io/badge/LangGraph-0.2.x-green)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-blue)
 ![Redis](https://img.shields.io/badge/Redis-7.x-red)
-![Gemini 2.5](https://img.shields.io/badge/Gemini-2.5-orange)
+![Gemini 3](https://img.shields.io/badge/Gemini-3.x-orange)
 ![LangSmith](https://img.shields.io/badge/LangSmith-traced-purple)
 
 > Live at **[marketforge.digital](https://marketforge.digital)**
@@ -27,7 +27,7 @@ It is **not** a job board or a CV-matching app. It is a market intelligence engi
 | **Job ingestion** | Scrapes Adzuna, Reed, Wellfound, specialist boards — ~200–800 roles/run with MinHash LSH dedup |
 | **3-gate NLP extraction** | flashtext taxonomy → spaCy NER → Gemini Flash fallback — extracts 109 canonical skills + 259 aliases |
 | **Market snapshots** | Weekly skill demand rankings, salary p25/p50/p75, sponsorship rates, city distribution |
-| **Career gap advisor** | Skills input → SBERT semantic similarity vs live job embeddings → Gemini 2.5 Pro narrative + 90-day action plan |
+| **Career gap advisor** | Skills input → SBERT semantic similarity vs live job embeddings → Gemini 3.8 Flash narrative + 90-day action plan |
 | **CV analyser** | Upload PDF/DOCX → deterministic 5-dimension ATS score (A+→D) + ML-ranked skill gap plan — zero data retained, GDPR-compliant |
 | **Research signals** | arXiv + tech blog monitoring → predicts emerging skills 4–8 weeks before they peak in job postings |
 | **Weekly report** | Auto-generated LinkedIn-quality market briefing dispatched via email every Monday |
@@ -200,7 +200,7 @@ Upload (PDF / DOCX ≤ 5 MB)
    ├── mid_term bucket:   portfolio projects (3–12 months)
    └── long_term bucket:  deep specialisation (12+ months)
         ↓
- LLM Gap Plan  (Gemini 2.5 Flash — seeded with ML-ranked buckets, never raw CV text)
+ LLM Gap Plan  (Gemini 3.5 Flash-Lite — seeded with ML-ranked buckets, never raw CV text)
         ↓
  Output guardrails  →  CVAnalysisReport (data_retained=False guaranteed)
 ```
@@ -213,8 +213,8 @@ Upload (PDF / DOCX ≤ 5 MB)
 |---|---|---|
 | Agent orchestration | **LangGraph** | 0.2.x |
 | Graph state | `MemorySaver` | — |
-| LLM — deep analysis | **Gemini 2.5 Pro** | — |
-| LLM — fast extraction | **Gemini 2.5 Flash** | — |
+| LLM — deep analysis | **Gemini 3.8 Flash** | — |
+| LLM — fast extraction | **Gemini 3.5 Flash-Lite** | — |
 | Embeddings | **sentence-transformers MiniLM-L6-v2** | 3.x |
 | Keyword NLP | **flashtext** | 2.7 |
 | NER NLP | **spaCy + en_core_web_sm** | 3.8.x |
@@ -399,7 +399,7 @@ Manual trigger: `python worker.py --run-now ingest`
 | `GET` | `/api/v1/market/entry-level/skill-shift` | Entry-level vs experienced skill demand comparison |
 | `GET` | `/api/v1/market/entry-level/universal-skills` | Skills common across all entry-level roles |
 | `GET` | `/api/v1/market/entry-level/company-mix` | Company-type mix hiring entry-level AI/ML roles |
-| `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 2.5 Pro career narrative (10 req/min) |
+| `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (10 req/min) |
 | `POST` | `/api/v1/career/cv-analyse` | ATS score + GDPR-compliant gap plan (3 req/hour) |
 | `GET` | `/api/v1/pipeline/runs` | Pipeline execution history |
 | `GET` | `/metrics` | Prometheus metrics |
@@ -427,8 +427,8 @@ pytest tests/test_graphs/test_smoke.py -v
 | Item | Cost |
 |---|---|
 | Gemini Flash — Gate 3 NLP (~50 jobs/run × 2/week) | ~$0.02/run |
-| Gemini 2.5 Pro — career analysis (on-demand) | ~$0.01/query |
-| Gemini 2.5 Flash — CV gap plan (on-demand) | ~$0.003/query |
+| Gemini 3.8 Flash — career analysis (on-demand) | ~$0.01/query |
+| Gemini 3.5 Flash-Lite — CV gap plan (on-demand) | ~$0.003/query |
 | PostgreSQL (Railway hobby) | $0/month |
 | Redis (Railway hobby) | $0/month |
 | **Total at 2 pipeline runs/week** | **~$0.20–0.40/month** |

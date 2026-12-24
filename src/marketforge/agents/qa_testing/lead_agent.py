@@ -17,7 +17,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
-from marketforge.utils.cost_tracker import CostTracker, CostTrackerCallback
+from marketforge.utils.cost_tracker import CostTracker
 
 logger = structlog.get_logger(__name__)
 
@@ -275,8 +275,7 @@ class ReportQualityAgent(DeepAgent):
         return {"report": context.get("report_draft", ""), "threshold": threshold, "adaptive": adaptive}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        from marketforge.config.settings import settings
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage, SystemMessage
 
         report    = plan["report"]
@@ -286,16 +285,7 @@ class ReportQualityAgent(DeepAgent):
         if not report:
             return {"passed": True, "score": 10.0, "corrections": [], "scores": {}}
 
-        callbacks = []
-        if cost_t:
-            callbacks.append(CostTrackerCallback(cost_t, self.agent_id, self.department, settings.llm.deep_model))
-
-        pro = ChatGoogleGenerativeAI(
-            model=settings.llm.deep_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0,
-            callbacks=callbacks,
-        )
+        pro = make_llm("deep", agent_name=self.agent_id, department=self.department, tracker=cost_t)
 
         user_msg = f"Evaluate this market intelligence report:\n\n---\n{report}\n---"
         response = await pro.ainvoke([
@@ -303,7 +293,7 @@ class ReportQualityAgent(DeepAgent):
             HumanMessage(content=user_msg),
         ])
 
-        raw = response.content.strip()
+        raw = response_text(response)
         if "```" in raw:
             raw = re.sub(r"```(?:json)?", "", raw).strip().rstrip("`")
 
@@ -426,8 +416,7 @@ Flag any claims that appear invented or unverifiable. Score 0 for hallucinated s
         }
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        from marketforge.config.settings import settings
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage
         import random
 
@@ -440,11 +429,7 @@ Flag any claims that appear invented or unverifiable. Score 0 for hallucinated s
         sample_size = max(1, int(len(outputs) * sample_rate))
         sample      = random.sample(outputs, min(sample_size, len(outputs)))
 
-        llm = ChatGoogleGenerativeAI(
-            model=settings.llm.fast_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0,
-        )
+        llm = make_llm("fast", agent_name=self.agent_id, department=self.department)
 
         flagged: list[dict] = []
         scores:  list[float]= []
@@ -461,7 +446,7 @@ Flag any claims that appear invented or unverifiable. Score 0 for hallucinated s
             )
             try:
                 resp = await llm.ainvoke([HumanMessage(content=prompt)])
-                raw  = resp.content.strip()
+                raw  = response_text(resp)
                 if "```" in raw:
                     raw = re.sub(r"```(?:json)?", "", raw).strip().rstrip("`")
                 evaluation = json.loads(raw)

@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import create_engine, text
+from sqlalchemy import bindparam, create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool, StaticPool
@@ -630,6 +630,22 @@ class DedupStore:
                 """), {"h": dedup_hash, "jid": job_id, "t": title, "co": company, "src": source})
             conn.commit()
 
+    def unseen(self, jobs: list) -> list:
+        """Jobs not seen within the TTL. Marks nothing: call mark_seen after saving."""
+        return [job for job in jobs if not self.is_seen(job.dedup_hash)]
+
+    def refresh_last_seen(self, hashes: list[str]) -> None:
+        """Keep still-live jobs from expiring out of the store and being re-added."""
+        if not hashes:
+            return
+        now = datetime.utcnow().isoformat()
+        with self._engine.begin() as conn:
+            conn.execute(
+                text(f"UPDATE {self._table} SET last_seen = :now WHERE dedup_hash IN :hashes")
+                .bindparams(bindparam("hashes", expanding=True)),
+                {"now": now, "hashes": hashes},
+            )
+
     def filter_new(self, jobs: list) -> list:
         """Return only unseen (or TTL-expired) jobs, marking all as seen atomically."""
         new = []
@@ -815,6 +831,35 @@ class JobStore:
                 )
             conn.commit()
         return result.rowcount
+
+    def refresh_seen(self, job_ids: list[str], hashes: list[str]) -> int:
+        """
+        Set scraped_at to now for stored jobs matching either list.
+
+        Matching on dedup_hash as well covers rows saved before IDs were stable.
+        """
+        if not job_ids and not hashes:
+            return 0
+        with self._engine.begin() as conn:
+            result = conn.execute(
+                text(f"UPDATE {self._jobs_t} SET scraped_at = :now"
+                     " WHERE job_id IN :ids OR dedup_hash IN :hashes")
+                .bindparams(bindparam("ids", expanding=True), bindparam("hashes", expanding=True)),
+                {"now": datetime.utcnow().isoformat(), "ids": job_ids, "hashes": hashes},
+            )
+        return result.rowcount
+
+    def stored_hashes(self, hashes: list[str]) -> set[str]:
+        """Which of these dedup hashes already have a row in the jobs table."""
+        if not hashes:
+            return set()
+        with self._engine.connect() as conn:
+            rows = conn.execute(
+                text(f"SELECT dedup_hash FROM {self._jobs_t} WHERE dedup_hash IN :hashes")
+                .bindparams(bindparam("hashes", expanding=True)),
+                {"hashes": hashes},
+            ).fetchall()
+        return {row[0] for row in rows}
 
     def upsert_skills(self, job_id: str, skills: list[tuple[str, str, str, float]]) -> None:
         """skills: list of (skill, category, method, confidence)"""

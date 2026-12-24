@@ -103,8 +103,7 @@ class UserInsightsLeadAgent(DeepAgent):
         }
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        from marketforge.config.settings import settings
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from marketforge.llm import make_llm, response_text
         from langchain_core.messages import HumanMessage, SystemMessage
 
         snapshot  = plan["snapshot"]
@@ -124,16 +123,12 @@ class UserInsightsLeadAgent(DeepAgent):
             skill_gaps      = ", ".join(skill_gaps[:6]) or "minimal gaps detected",
         )
 
-        pro = ChatGoogleGenerativeAI(
-            model=settings.llm.deep_model,
-            google_api_key=settings.llm.gemini_api_key,
-            temperature=0.3,
-        )
+        pro = make_llm("deep", agent_name=self.agent_id, department=self.department)
         response = await pro.ainvoke([
             SystemMessage(content=_CAREER_SYSTEM),
             HumanMessage(content=prompt),
         ])
-        narrative = response.content.strip()
+        narrative = response_text(response)
 
         # Sector fit (deterministic)
         sector_fit = self._compute_sector_fit(plan["user_skills"])

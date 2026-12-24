@@ -20,6 +20,16 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.persistence import save_collection
+from marketforge.agents.data_collection.source_health import (
+    classify,
+    collect_fetches,
+    plan_sources,
+    record_crash,
+    switched_off_sources,
+    update_adaptive,
+    write_alerts,
+)
 from marketforge.agents.data_collection.adzuna_agent import AdzunaDeepScoutAgent
 from marketforge.agents.data_collection.reed_agent import ReedDeepScoutAgent
 from marketforge.agents.data_collection.dedup_agent import DeduplicationCoordinatorAgent
@@ -79,32 +89,20 @@ class DataCollectionLeadAgent(DeepAgent):
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         """
         Analyse prior-run yield history per source.
-        Sources with 3+ consecutive zero-yield runs are skipped.
+        Sources that keep returning nothing are paused for a few days, then retried.
         Sources with yield > 2× the 4-week average get a higher concurrency slot.
         """
         adaptive       = state.get("adaptive_params", {})
-        source_yields  = adaptive.get("source_yields", {})   # {source: [yield_w1, w2, w3, w4]}
-        disabled       = set(adaptive.get("disabled_sources", []))
-
-        # Determine which sub-agents to dispatch
-        active_agents = [
-            name for name in self._sub_agents.keys()
-            if name not in disabled
-        ]
-
-        # Log any sources that have degraded
-        degraded = []
-        for src, yields in source_yields.items():
-            if len(yields) >= 3 and all(y == 0 for y in yields[-3:]):
-                degraded.append(src)
-                logger.warning("lead.source_degraded", source=src, yields=yields[-3:])
+        active_agents, skipped = plan_sources(
+            list(self._sub_agents), adaptive, switched_off_sources()
+        )
 
         top_role_categories = context.get("top_role_categories", [])
 
         logger.info(
             f"{self.agent_id}.plan.done",
             active_sources=active_agents,
-            degraded=degraded,
+            skipped={src: why.reason for src, why in skipped.items()},
         )
         return {
             "active_agents":       active_agents,
@@ -138,12 +136,15 @@ class DataCollectionLeadAgent(DeepAgent):
         async def run_sub(name: str) -> tuple[str, dict]:
             async with sem:
                 agent = self._sub_agents[name]
-                try:
-                    result = await agent.run(sub_context)
-                    return name, result
-                except Exception as exc:
-                    logger.error(f"lead.sub_agent_failed", agent=name, error=str(exc))
-                    return name, {"jobs": [], "error": str(exc)}
+                with collect_fetches() as fetches:
+                    try:
+                        result = await agent.run(sub_context)
+                    except Exception as exc:
+                        record_crash(exc)
+                        logger.error("lead.sub_agent_failed", agent=name, error=str(exc))
+                        result = {"jobs": [], "error": type(exc).__name__}
+                outcome = classify(len(result.get("jobs", [])), fetches)
+                return name, {**result, "outcome": outcome}
 
         t0 = time.monotonic()
         sub_results = await asyncio.gather(*[run_sub(n) for n in active])
@@ -195,37 +196,16 @@ class DataCollectionLeadAgent(DeepAgent):
             logger.info(f"{self.agent_id}.relevance_gate.rejected", count=irrelevant_count)
         deduped_jobs = relevant_jobs
 
-        # ── Refresh scraped_at for ALL jobs seen this run ─────────────────────
-        # Re-scraped jobs (same dedup_hash, filtered out above) still exist in
-        # market.jobs with a stale scraped_at from their first scrape run.
-        # Touching scraped_at ensures market analysis queries (scraped_at >= week_start)
-        # count all currently-live jobs, not just first-seen jobs.
-        all_raw_job_ids = [j.job_id for j in all_raw]
-        try:
-            touched = self._job_store.touch_scraped_at(all_raw_job_ids)
-            logger.info(f"{self.agent_id}.touch_scraped_at", touched=touched, total_raw=len(all_raw_job_ids))
-        except Exception as exc:
-            logger.warning(f"{self.agent_id}.touch_scraped_at_failed", error=str(exc))
-
-        # ── Write new jobs to database ────────────────────────────────────────
-        write_errors = 0
-        for job in deduped_jobs:
-            try:
-                self._job_store.upsert_job(job, run_id)
-            except Exception as exc:
-                write_errors += 1
-                logger.warning("lead.write_error", job_id=job.job_id, error=str(exc))
-
-        if write_errors:
-            logger.warning(f"{self.agent_id}.write_errors", count=write_errors)
+        saved = save_collection(all_raw, deduped_jobs, run_id)
 
         return {
             "raw_jobs":      all_raw,
             "deduped_jobs":  deduped_jobs,
             "source_counts": source_counts,
             "source_errors": source_errors,
+            "source_outcomes": {name: res["outcome"] for name, res in sub_results},
             "dedup_report":  dedup_report,
-            "write_errors":  write_errors,
+            "write_errors":  saved.failed,
             "elapsed_s":     elapsed,
         }
 
@@ -241,30 +221,17 @@ class DataCollectionLeadAgent(DeepAgent):
         Compare this run's yields against the 4-week rolling baseline.
         Detect corpus health issues:
           - Total yield < 50% of 4-week average → "warning"
-          - Any single source at 0 yield for 3 runs → flag for disable
+          - Any single source at 0 yield for 3 runs → pause, then retry
           - Source diversity < 2 active sources → "poor"
         """
         adaptive      = plan.get("adaptive", {})
         source_counts = result.get("source_counts", {})
         deduped       = result.get("deduped_jobs", [])
 
-        # Update 4-week rolling yield history
-        source_yields: dict[str, list[int]] = adaptive.get("source_yields", {})
-        for src, count in source_counts.items():
-            history = source_yields.get(src, [])
-            history.append(count)
-            source_yields[src] = history[-4:]   # keep last 4 runs
-
-        # Sources with 3+ zero-yield runs → candidate for disabling
-        disabled = list(adaptive.get("disabled_sources", []))
-        for src, history in source_yields.items():
-            if len(history) >= 3 and all(y == 0 for y in history[-3:]):
-                if src not in disabled:
-                    disabled.append(src)
-                    logger.warning(f"{self.agent_id}.disabling_source", source=src)
-
-        adaptive["source_yields"]    = source_yields
-        adaptive["disabled_sources"] = disabled
+        adaptive, alerts = update_adaptive(
+            adaptive, source_counts, result.get("source_outcomes", {})
+        )
+        write_alerts(alerts)
         state["adaptive_params"]     = adaptive
         state["last_yield"]          = len(deduped)
 

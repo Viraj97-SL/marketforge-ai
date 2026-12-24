@@ -14,20 +14,24 @@ Each implements the full DeepAgent Plan→Execute→Reflect→Output lifecycle.
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 from typing import Any
-from urllib.parse import urljoin
 
 import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
-from marketforge.connectors.base import JobSourceConnector
+from marketforge.connectors.ats import BOARDS, Board, board_url, parse_board
+from marketforge.connectors.career_page import parse_career_page
+from marketforge.connectors.ids import stable_job_id
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
+
+_ATS_CONCURRENCY = 6
+_ATS_TIMEOUT_S = 25.0
+_ATS_TRANSPORT: httpx.AsyncBaseTransport | None = None   # replaced in tests
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -79,6 +83,7 @@ class WellfoundDeepScoutAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         if not settings.sources.tavily_api_key:
             logger.warning("wellfound.no_tavily_key")
+            record_missing_key("TAVILY_API_KEY")
             return {"jobs": []}
         try:
             from tavily import TavilyClient
@@ -92,6 +97,7 @@ class WellfoundDeepScoutAgent(DeepAgent):
         for query in plan["queries"][:6]:
             try:
                 results = client.search(query=query, max_results=10, include_answer=False)
+                record_status(200, "tavily")
                 for r in results.get("results", []):
                     url = r.get("url", "")
                     if "wellfound.com" not in url:
@@ -104,13 +110,14 @@ class WellfoundDeepScoutAgent(DeepAgent):
                         continue
                     seen.add(key)
                     all_jobs.append(RawJob(
-                        job_id=f"wellfound_{hash(url) & 0xFFFFFFFF}",
+                        job_id=stable_job_id("wellfound", url),
                         title=title, company=company, location="UK",
                         description=content[:8000], url=url,
                         source="wellfound", is_startup=True,
                     ))
                 await asyncio.sleep(0.3)
             except Exception as exc:
+                record_error(exc, "tavily")
                 logger.warning("wellfound.query_error", error=str(exc))
 
         startup_count = sum(1 for j in all_jobs if j.is_startup)
@@ -147,198 +154,51 @@ class WellfoundDeepScoutAgent(DeepAgent):
 
 class ATSDirectDeepAgent(DeepAgent):
     """
-    Greenhouse / Lever / Ashby direct JSON API agent.
-    Maintains a live registry of company tokens ranked by historical yield.
+    Reads company job boards on Greenhouse, Lever and Ashby.
 
-    plan():    Reads adaptive_params["token_registry"] — a dict of
-               {token: {"platform": str, "avg_yield": float, "last_checked": str}}.
-               Sorts tokens by avg_yield descending. Discovers new tokens
-               via Tavily site-search (runs only if < 50 tokens in registry).
-
-    execute(): Hits Greenhouse/Lever/Ashby JSON APIs in parallel with
-               circuit-breaker logic per token (if a token returns 404
-               for 3 consecutive runs it's removed from the registry).
-               Filters AI/ML roles using keyword matching.
-
-    reflect(): Updates avg_yield per token using exponential moving average.
-               Logs newly discovered tokens for manual review.
+    plan():    Takes the verified list in connectors/ats/companies.py.
+    execute(): Fetches every board, at most 6 at once. A board that fails is
+               recorded by name and does not affect the others.
+    reflect(): Keeps a moving average of jobs per board.
     """
 
     agent_id   = "ats_direct_v1"
     department = "data_collection"
 
-    # ── Greenhouse tokens ─────────────────────────────────────────────────────
-    # boards.greenhouse.io/{token}/jobs
-    _GH_TOKENS = [
-        # Established UK AI leaders
-        "deepmind", "wayve", "graphcore", "polyai", "tractable",
-        "synthesia", "speechmatics", "exscientia", "darktrace",
-        "thoughtmachine", "quantexa", "luminance", "physicsx",
-        "facultyai", "elevenlabs", "oxa", "conjecture", "gradient-labs",
-        # Newly added UK AI/ML startups — confirmed Greenhouse
-        "featurespace",   # Cambridge — ML fraud/anomaly detection
-        "seldon",         # London — MLOps / model deployment
-        "healx",          # Cambridge — AI drug discovery
-        "mindfoundry",    # Oxford — AI decision intelligence
-    ]
-
-    # ── Lever slugs ───────────────────────────────────────────────────────────
-    # api.lever.co/v0/postings/{slug}
-    _LV_SLUGS  = [
-        "cleo", "monzo", "faculty-ai", "tractable", "poly-ai",
-        "wayve", "luminance", "elevenlabs", "physicsx", "oxa",
-    ]
-
-    # ── Ashby slugs ───────────────────────────────────────────────────────────
-    # jobs.ashbyhq.com/{slug}
-    _ASH_SLUGS = [
-        # Existing
-        "wayve", "polyai", "tractable", "luminance", "conjecture",
-        "apollo-research", "granola", "metaview",
-        # Newly added UK AI/ML startups — confirmed Ashby
-        "incident",       # incident.io — London, Series B, incident management AI
-        "v7labs.com",     # V7 Labs — London, Series B, AI data platform / CV annotation
-        "poolside",       # Poolside AI — London, Series A, AI coding assistant
-        "Reka",           # Reka AI — London, Series B, multimodal LLM (ex-DeepMind/Google Brain)
-        "signal-ai",      # Signal AI — London, Series C, NLP media monitoring
-        "cohere",         # Cohere — London engineering hub, enterprise LLM
-        "causaly",        # Causaly — London, Series A, biomedical NLP/AI
-        "Synthesia",      # Synthesia — London, Series D, AI video generation (confirmed Ashby)
-        "faculty",        # Faculty AI — London, Series B (confirmed Ashby)
-    ]
-
-    _AI_KEYWORDS = {"machine learning","ml engineer","ai engineer","data scientist",
-                    "llm","nlp","computer vision","deep learning","pytorch","mlops",
-                    "research scientist","applied scientist","generative ai"}
-
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        adaptive = state.get("adaptive_params", {})
-        registry = adaptive.get("token_registry", {})
-        # Sort GH tokens by historical yield
-        gh_sorted = sorted(
-            self._GH_TOKENS,
-            key=lambda t: registry.get(t, {}).get("avg_yield", 1.0),
-            reverse=True,
-        )
-        return {"gh_tokens": gh_sorted, "lv_slugs": self._LV_SLUGS, "ash_slugs": self._ASH_SLUGS, "adaptive": adaptive}
+        return {"boards": BOARDS, "adaptive": state.get("adaptive_params", {})}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        all_jobs: list[RawJob] = []
-        yield_map: dict[str, int] = {}
+        boards: tuple[Board, ...] = plan["boards"]
+        limit = asyncio.Semaphore(_ATS_CONCURRENCY)
+        async with httpx.AsyncClient(
+            timeout=_ATS_TIMEOUT_S, transport=_ATS_TRANSPORT,
+            headers={"User-Agent": "MarketForgeBot/0.1"},
+        ) as client:
 
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True,
-                                     headers={"User-Agent": "Mozilla/5.0 JobMarketBot/1.0"}) as client:
-            # Greenhouse
-            gh_tasks = [self._fetch_greenhouse(client, t) for t in plan["gh_tokens"][:25]]
-            gh_results = await asyncio.gather(*gh_tasks, return_exceptions=True)
-            for token, result in zip(plan["gh_tokens"][:25], gh_results):
-                if isinstance(result, list):
-                    relevant = [j for j in result if self._is_ai_role(j)]
-                    all_jobs.extend(relevant)
-                    yield_map[f"gh:{token}"] = len(relevant)
+            async def fetch(board: Board) -> list[RawJob] | None:
+                async with limit:
+                    return await self._fetch_board(client, board)
 
-            # Lever
-            lv_tasks = [self._fetch_lever(client, s) for s in plan["lv_slugs"][:15]]
-            lv_results = await asyncio.gather(*lv_tasks, return_exceptions=True)
-            for slug, result in zip(plan["lv_slugs"][:15], lv_results):
-                if isinstance(result, list):
-                    relevant = [j for j in result if self._is_ai_role(j)]
-                    all_jobs.extend(relevant)
-                    yield_map[f"lv:{slug}"] = len(relevant)
+            results = await asyncio.gather(*[fetch(board) for board in boards])
 
-            # Ashby — jobs.ashbyhq.com/{slug}/jobs (public JSON API)
-            ash_tasks = [self._fetch_ashby(client, s) for s in plan["ash_slugs"][:20]]
-            ash_results = await asyncio.gather(*ash_tasks, return_exceptions=True)
-            for slug, result in zip(plan["ash_slugs"][:20], ash_results):
-                if isinstance(result, list):
-                    relevant = [j for j in result if self._is_ai_role(j)]
-                    all_jobs.extend(relevant)
-                    yield_map[f"ash:{slug}"] = len(relevant)
+        jobs = [job for found in results if found for job in found]
+        yield_map = {b.key: len(found) for b, found in zip(boards, results) if found is not None}
+        return {"jobs": jobs, "yield_map": yield_map}
 
-        return {"jobs": all_jobs, "yield_map": yield_map}
-
-    async def _fetch_greenhouse(self, client: httpx.AsyncClient, token: str) -> list[RawJob]:
+    @staticmethod
+    async def _fetch_board(client: httpx.AsyncClient, board: Board) -> list[RawJob] | None:
+        """UK AI/ML jobs on one board, or None when it could not be read."""
         try:
-            resp = await client.get(f"https://boards.greenhouse.io/{token}/jobs", params={"content": "true"})
-            if resp.status_code != 200:
-                return []
-            data = resp.json()
-            return [self._parse_gh(j, token) for j in data.get("jobs", []) if j]
-        except Exception:
-            return []
-
-    def _parse_gh(self, j: dict, token: str) -> RawJob:
-        loc = j.get("location", {})
-        return RawJob(
-            job_id=f"gh_{j.get('id', hash(j.get('absolute_url','')) & 0xFFFFFFFF)}",
-            title=j.get("title",""), company=token.replace("-"," ").title(),
-            location=loc.get("name","UK") if isinstance(loc, dict) else "UK",
-            description=(j.get("content","") or "")[:8000],
-            url=j.get("absolute_url", f"https://boards.greenhouse.io/{token}/jobs"),
-            source="ats_direct", is_startup=True,
-        )
-
-    async def _fetch_lever(self, client: httpx.AsyncClient, slug: str) -> list[RawJob]:
-        try:
-            resp = await client.get(f"https://api.lever.co/v0/postings/{slug}", params={"mode": "json", "limit": 50})
-            if resp.status_code != 200:
-                return []
-            postings = resp.json()
-            if not isinstance(postings, list):
-                return []
-            return [self._parse_lever(p, slug) for p in postings]
-        except Exception:
-            return []
-
-    def _parse_lever(self, p: dict, slug: str) -> RawJob:
-        desc = p.get("descriptionPlain","")
-        return RawJob(
-            job_id=f"lv_{p.get('id', hash(p.get('hostedUrl','')) & 0xFFFFFFFF)}",
-            title=p.get("text",""), company=slug.replace("-"," ").title(),
-            location=p.get("workplaceType","") or "UK",
-            description=desc[:8000], url=p.get("hostedUrl",""),
-            source="ats_direct", is_startup=True,
-        )
-
-    async def _fetch_ashby(self, client: httpx.AsyncClient, slug: str) -> list[RawJob]:
-        """Fetch jobs from Ashby ATS public JSON API."""
-        try:
-            resp = await client.post(
-                "https://api.ashbyhq.com/posting-api/job-board",
-                json={"organizationHostedJobsPageName": slug},
-                headers={"Content-Type": "application/json"},
-                timeout=12.0,
-            )
-            if resp.status_code != 200:
-                return []
-            data = resp.json()
-            jobs = data.get("jobs", [])
-            return [self._parse_ashby(j, slug) for j in jobs if j]
-        except Exception:
-            return []
-
-    def _parse_ashby(self, j: dict, slug: str) -> RawJob:
-        loc = j.get("location", "") or "UK"
-        dept = j.get("department", "")
-        desc = j.get("descriptionHtml", j.get("description", "")) or ""
-        # Strip HTML tags from description
-        desc = re.sub(r"<[^>]+>", " ", desc)
-        company_name = (
-            j.get("organizationName")
-            or slug.replace("-", " ").replace(".", " ").title()
-        )
-        return RawJob(
-            job_id=f"ash_{j.get('id', hash(j.get('jobUrl','')) & 0xFFFFFFFF)}",
-            title=j.get("title", ""), company=company_name,
-            location=loc if isinstance(loc, str) else "UK",
-            description=f"{dept} {desc}"[:8000],
-            url=j.get("jobUrl", f"https://jobs.ashbyhq.com/{slug}"),
-            source="ats_direct", is_startup=True,
-        )
-
-    def _is_ai_role(self, job: RawJob) -> bool:
-        text = f"{job.title} {job.description}".lower()
-        return any(kw in text for kw in self._AI_KEYWORDS)
+            resp = await client.get(board_url(board))
+            resp.raise_for_status()
+            jobs = parse_board(board, resp.json())
+        except (httpx.HTTPError, ValueError, RecursionError) as exc:
+            record_error(exc, board.key)
+            logger.warning("ats.board_failed", board=board.key, error=type(exc).__name__)
+            return None
+        record_status(resp.status_code, board.key)
+        return jobs
 
     async def reflect(
         self, plan: dict[str, Any], result: dict[str, Any], state: dict[str, Any]
@@ -386,12 +246,6 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
 
     agent_id   = "career_pages_crawler_v1"
     department = "data_collection"
-
-    _AI_KEYWORDS = frozenset({
-        "machine learning","ml","ai","data scientist","nlp","computer vision",
-        "mlops","research scientist","llm","deep learning","pytorch","python",
-        "data engineer","applied scientist","generative ai",
-    })
 
     # Static seed list of UK AI/ML startups — always crawled even on first run
     # when the DB watchlist is empty.  FundingNewsAgent adds more over time.
@@ -487,71 +341,20 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
             return []
         try:
             resp = await client.get(url)
+            record_status(resp.status_code, company)
             if resp.status_code != 200:
                 return []
-            from bs4 import BeautifulSoup
-            soup = BeautifulSoup(resp.text, "html.parser")
-
-            # Strategy 1: JSON-LD
-            jobs = self._extract_jsonld(soup, url, company, stage)
+            jobs, strategy = parse_career_page(
+                resp.text, url, company=company, source="career_pages", id_prefix="cp", stage=stage,
+            )
             if jobs:
-                strategy_log[company] = "json_ld"
-                return jobs
-
-            # Strategy 2: Link extraction
-            jobs = self._extract_links(soup, url, company, stage)
-            if jobs:
-                strategy_log[company] = "dom_links"
-                return jobs
+                strategy_log[company] = strategy
+            return jobs
 
         except Exception as exc:
+            record_error(exc, company)
             logger.debug("career_pages.crawl_error", company=company, error=str(exc))
         return []
-
-    def _extract_jsonld(self, soup: Any, page_url: str, company: str, stage: str) -> list[RawJob]:
-        jobs = []
-        for script in soup.find_all("script", type="application/ld+json"):
-            if not script.string:
-                continue
-            try:
-                data  = json.loads(script.string)
-                items = data if isinstance(data, list) else [data]
-                for item in items:
-                    if item.get("@type") in ("JobPosting", "jobPosting"):
-                        title = item.get("title","")
-                        if any(kw in title.lower() for kw in self._AI_KEYWORDS):
-                            jobs.append(RawJob(
-                                job_id=f"cp_{hash(page_url+title) & 0xFFFFFFFF}",
-                                title=title, company=company, location="UK",
-                                description=(item.get("description","") or "")[:8000],
-                                url=item.get("url", page_url),
-                                source="career_pages", is_startup=True, company_stage=stage,
-                            ))
-            except Exception:
-                pass
-        return jobs
-
-    def _extract_links(self, soup: Any, base_url: str, company: str, stage: str) -> list[RawJob]:
-        jobs = []
-        seen: set[str] = set()
-        for a in soup.find_all("a", href=True):
-            text = a.get_text(strip=True)
-            href = a["href"]
-            if not text or len(text) < 5 or len(text) > 100:
-                continue
-            if href.startswith("/"):
-                href = urljoin(base_url, href)
-            if href in seen:
-                continue
-            if any(kw in text.lower() for kw in self._AI_KEYWORDS):
-                seen.add(href)
-                jobs.append(RawJob(
-                    job_id=f"cp_{hash(href) & 0xFFFFFFFF}",
-                    title=text.strip(), company=company, location="UK",
-                    description=f"{text} at {company}.",
-                    url=href, source="career_pages", is_startup=True, company_stage=stage,
-                ))
-        return jobs[:15]
 
     async def reflect(
         self, plan: dict[str, Any], result: dict[str, Any], state: dict[str, Any]

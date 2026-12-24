@@ -25,7 +25,9 @@ import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.source_health import record_blocked, record_error, record_status
 from marketforge.config.settings import settings
+from marketforge.connectors.ids import stable_job_id
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import detect_salary_currency, extract_salary, is_ai_ml_relevant
 
@@ -125,6 +127,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                         try:
                             resp = await client.get(url)
                             stats["requests"] += 1
+                            record_status(resp.status_code, board["name"])
 
                             if resp.status_code == 429:
                                 stats["rate_limit"] += 1
@@ -145,6 +148,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                                 page_title = title_match.group(1).lower()
                                 if any(x in page_title for x in ["robot", "verify", "captcha", "403"]):
                                     stats["captcha"] += 1
+                                    record_blocked(f"{board['name']} CAPTCHA")
                                     logger.warning(f"{self.agent_id}.captcha", board=board["name"])
                                     break
 
@@ -154,6 +158,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                             stats["parsed"] += len(relevant)
 
                         except Exception as exc:
+                            record_error(exc, board["name"])
                             logger.warning(f"{self.agent_id}.request_error",
                                            board=board["name"], error=str(exc))
 
@@ -225,7 +230,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
             desc    = desc_el.get_text(strip=True) if desc_el else title
 
             jobs.append(RawJob(
-                job_id=f"sb_{hash(href) & 0xFFFFFFFF}",
+                job_id=stable_job_id("sb", href),
                 title=title, company=company, location=location[:100],
                 salary_min=sal_min, salary_max=sal_max,
                 salary_currency=detect_salary_currency(f"{sal_text} {desc}"),
@@ -247,7 +252,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                 if is_ai_ml_relevant(text):
                     seen.add(href)
                     jobs.append(RawJob(
-                        job_id=f"sb_{hash(href) & 0xFFFFFFFF}",
+                        job_id=stable_job_id("sb", href),
                         title=text.strip(), company="Unknown", location="UK",
                         description=text, url=href,
                         source="specialist_boards",

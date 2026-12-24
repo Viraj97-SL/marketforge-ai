@@ -210,6 +210,19 @@ class TestMarketSkillsEndpoint:
 # ── /api/v1/market/salary ──────────────────────────────────────────────────────
 
 class TestMarketSalaryEndpoint:
+    @pytest.fixture(scope="class", autouse=True)
+    def seed_enough_salaries(self, populated_db):
+        """The endpoint answers 404 below MIN_SALARY_SAMPLE_SIZE, so seed that many."""
+        from marketforge.memory.postgres import get_sync_engine
+        from marketforge.utils.stats import MIN_SALARY_SAMPLE_SIZE
+        with get_sync_engine().begin() as conn:
+            for i in range(MIN_SALARY_SAMPLE_SIZE):
+                conn.execute(text("""
+                    INSERT OR IGNORE INTO jobs
+                      (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max, source)
+                    VALUES (:jid, :jid, 'test_run', 'ML Engineer', 'SeedCo', 'London', :low, :high, 'test')
+                """), {"jid": f"salary_seed_{i}", "low": 60_000 + i * 1_000, "high": 80_000 + i * 1_000})
+
     def test_salary_returns_200(self, client):
         resp = client.get("/api/v1/market/salary")
         assert resp.status_code == 200
@@ -222,6 +235,21 @@ class TestMarketSalaryEndpoint:
         resp = client.get("/api/v1/market/salary?role_category=ml_engineer&experience_level=senior")
         # May 404 if no role-specific data, but should never 500
         assert resp.status_code in (200, 404)
+
+
+class TestJobsEndpointCurrency:
+    def test_usd_salary_is_left_out_not_shown_as_pounds(self, client):
+        from marketforge.memory.postgres import get_sync_engine
+        with get_sync_engine().begin() as conn:
+            conn.execute(text("""
+                INSERT OR IGNORE INTO jobs
+                  (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max,
+                   salary_currency, source, scraped_at)
+                VALUES ('usd_job', 'usd_job', 'test_run', 'ML Engineer', 'UsdCo', 'London', 200000, 250000,
+                        'USD', 'usd_source', :now)
+            """), {"now": datetime.utcnow().isoformat()})
+        [job] = client.get("/api/v1/jobs?source=usd_source").json()["jobs"]
+        assert (job["salary_min"], job["salary_max"]) == (None, None)
 
 
 class TestSalaryFilteredEndpointIntegrity:

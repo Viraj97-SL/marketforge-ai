@@ -16,6 +16,7 @@ import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
@@ -68,9 +69,12 @@ class AdzunaConnector(JobSourceConnector):
                     self._calls += 1
                     await asyncio.sleep(0.2)   # polite pacing
                 except httpx.HTTPStatusError as exc:
+                    record_error(exc, "adzuna")
                     logger.error("adzuna.http_error", status=exc.response.status_code, query=query[:40])
                 except Exception as exc:
-                    logger.error("adzuna.search_error", query=query[:40], error=str(exc))
+                    record_error(exc, "adzuna")
+                    # Type only: the message can contain the URL with the API key.
+                    logger.error("adzuna.search_error", query=query[:40], error=type(exc).__name__)
         return jobs
 
     async def _single_search(
@@ -89,6 +93,7 @@ class AdzunaConnector(JobSourceConnector):
         }
         resp = await client.get(f"{ADZUNA_BASE}/1", params=params)
         resp.raise_for_status()
+        record_status(resp.status_code, "adzuna")
         data = resp.json()
 
         jobs = []
@@ -204,6 +209,9 @@ class AdzunaDeepScoutAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         matrix: list[dict] = plan["query_matrix"]
         if not matrix:
+            return {"jobs": [], "yield_per_query": {}}
+        if not (settings.sources.adzuna_app_id and settings.sources.adzuna_app_key):
+            record_missing_key("ADZUNA_APP_ID or ADZUNA_APP_KEY")
             return {"jobs": [], "yield_per_query": {}}
 
         all_jobs: list[RawJob] = []

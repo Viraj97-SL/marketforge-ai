@@ -13,17 +13,17 @@ This agent feeds two outputs:
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from datetime import date
 from typing import Any
-from urllib.parse import urljoin
 
 import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
+from marketforge.connectors.career_page import parse_career_page
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
@@ -104,6 +104,7 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         if not settings.sources.tavily_api_key:
             logger.warning("funding_news.no_tavily_key")
+            record_missing_key("TAVILY_API_KEY")
             return {"jobs": [], "new_companies": []}
 
         try:
@@ -122,6 +123,7 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
             try:
                 results = client.search(query=query, max_results=8,
                                         search_depth="advanced", topic="news")
+                record_status(200, "tavily")
                 for r in results.get("results", []):
                     for company in self._extract_companies(r):
                         d = company["domain"]
@@ -129,6 +131,7 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
                             candidate_domains[d] = company
                 await asyncio.sleep(0.5)
             except Exception as exc:
+                record_error(exc, "tavily")
                 logger.warning("funding_news.query_error", query=query[:40], error=str(exc))
 
         logger.info("funding_news.candidates", count=len(candidate_domains))
@@ -208,64 +211,16 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
             try:
                 resp = await client.get(url)
                 if resp.status_code == 200 and len(resp.content) > 300:
-                    jobs = self._extract_jobs(resp.text, url, company["company"])
+                    jobs, _ = parse_career_page(
+                        resp.text, url, company=company["company"], source="funding_news",
+                        id_prefix="fn", stage="recently_funded",
+                    )
                     if jobs:
                         company["careers_url"] = url
                         return jobs
             except Exception:
                 continue
         return []
-
-    def _extract_jobs(self, html: str, page_url: str, company: str) -> list[RawJob]:
-        """Extract AI/ML job listings from careers page HTML."""
-        from bs4 import BeautifulSoup
-        soup = BeautifulSoup(html, "html.parser")
-        jobs: list[RawJob] = []
-        seen: set[str] = set()
-
-        # JSON-LD first
-        for script in soup.find_all("script", type="application/ld+json"):
-            if not script.string:
-                continue
-            try:
-                data  = json.loads(script.string)
-                items = data if isinstance(data, list) else [data]
-                for item in items:
-                    if item.get("@type") in ("JobPosting", "jobPosting"):
-                        title = item.get("title", "")
-                        if any(kw in title.lower() for kw in _AI_KEYWORDS):
-                            jobs.append(RawJob(
-                                job_id=f"fn_{hash(page_url + title) & 0xFFFFFFFF}",
-                                title=title, company=company, location="UK",
-                                description=(item.get("description","") or "")[:8000],
-                                url=item.get("url", page_url),
-                                source="funding_news", is_startup=True,
-                            ))
-            except Exception:
-                pass
-
-        if jobs:
-            return jobs
-
-        # Link scan fallback
-        for a in soup.find_all("a", href=True):
-            text = a.get_text(strip=True)
-            href = a["href"]
-            if not text or len(text) < 5 or len(text) > 100:
-                continue
-            if href.startswith("/"):
-                href = urljoin(page_url, href)
-            if href in seen:
-                continue
-            if any(kw in text.lower() for kw in _AI_KEYWORDS):
-                seen.add(href)
-                jobs.append(RawJob(
-                    job_id=f"fn_{hash(href) & 0xFFFFFFFF}",
-                    title=text.strip(), company=company, location="UK",
-                    description=f"{text} at {company} — discovered via funding news.",
-                    url=href, source="funding_news", is_startup=True,
-                ))
-        return jobs[:10]
 
     async def reflect(
         self, plan: dict[str, Any], result: dict[str, Any], state: dict[str, Any]

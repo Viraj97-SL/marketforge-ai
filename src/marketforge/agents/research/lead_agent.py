@@ -154,16 +154,11 @@ class arXivMonitorAgent(DeepAgent):
     async def _generate_summary_cards(self, papers: list[dict]) -> list[dict]:
         """Use Gemini Flash to generate structured summary cards."""
         try:
-            from langchain_google_genai import ChatGoogleGenerativeAI
+            from marketforge.llm import make_llm, response_text
             from langchain_core.messages import HumanMessage
-            from marketforge.config.settings import settings
             import json as _json
 
-            llm = ChatGoogleGenerativeAI(
-                model=settings.llm.fast_model,
-                google_api_key=settings.llm.gemini_api_key,
-                temperature=0,
-            )
+            llm = make_llm("fast", agent_name=self.agent_id, department=self.department)
             summaries = []
             for paper in papers:
                 prompt = f"""Analyse this AI research paper abstract and return ONLY a JSON object.
@@ -179,7 +174,7 @@ Return JSON with exactly these keys:
 - uk_market_relevance: float 0-1 (relevance to UK AI/ML job market)"""
 
                 resp = llm.invoke([HumanMessage(content=prompt)])
-                raw  = resp.content.strip().replace("```json","").replace("```","")
+                raw  = response_text(resp).replace("```json","").replace("```","")
                 try:
                     card = _json.loads(raw)
                     card["arxiv_id"] = paper["arxiv_id"]

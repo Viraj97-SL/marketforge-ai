@@ -11,7 +11,7 @@ import hashlib
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 
 # ── Role category taxonomy ────────────────────────────────────────────────────
@@ -86,6 +86,12 @@ class RawJob(BaseModel):
     # ── Provenance ────────────────────────────────────────────────────────────
     posted_date: date    | None = None
     scraped_at:  datetime        = Field(default_factory=datetime.utcnow)
+
+    @field_validator("url")
+    @classmethod
+    def drop_unsafe_url(cls, value: str) -> str:
+        """The site links to this, so a scraped javascript: or data: URL is dropped."""
+        return value if value.lower().startswith(("http://", "https://")) else ""
 
     # ── Computed ─────────────────────────────────────────────────────────────
     @computed_field
