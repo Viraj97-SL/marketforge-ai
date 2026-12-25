@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Evaluation of the skill gates, job-title rules, career prompt and prompt injection in `evals/`, with invented labelled cases and 95% intervals. CI fails when the free gates drop below a floor. A separate workflow runs the Gemini part. (SPEC-007)
 - Every API route has a declared rate limit and access rule in `marketforge.web.policy`, and a test fails for a route without one. Limits are settings (`API_RATE_*`). New limits: jobs 60 a minute, health 60 a minute, metrics 10 a minute, career analysis 20 a day. (SPEC-005)
 - `X-Request-ID` on every API reply, and the same ID in the logs. (SPEC-005)
 - `IP_HASH_KEY` and the `API_*` settings described in the README. (SPEC-005)

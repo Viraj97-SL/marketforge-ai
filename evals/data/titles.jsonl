@@ -1,0 +1,70 @@
+{"id": "ttl-001", "split": "dev", "style": "plain", "title": "Machine Learning Engineer", "roles": ["ml_engineer"], "levels": ["unknown"]}
+{"id": "ttl-002", "split": "test", "style": "plain", "title": "Senior Machine Learning Engineer", "roles": ["ml_engineer"], "levels": ["senior"]}
+{"id": "ttl-003", "split": "dev", "style": "plain", "title": "Data Scientist", "roles": ["data_scientist"], "levels": ["unknown"]}
+{"id": "ttl-004", "split": "test", "style": "plain", "title": "Junior Data Scientist", "roles": ["data_scientist"], "levels": ["junior"]}
+{"id": "ttl-005", "split": "dev", "style": "plain", "title": "Lead Data Engineer", "roles": ["data_engineer"], "levels": ["lead"]}
+{"id": "ttl-006", "split": "test", "style": "plain", "title": "Principal Data Scientist", "roles": ["data_scientist"], "levels": ["principal"]}
+{"id": "ttl-007", "split": "dev", "style": "plain", "title": "AI Engineer", "roles": ["ai_engineer"], "levels": ["unknown"]}
+{"id": "ttl-008", "split": "test", "style": "plain", "title": "Senior AI Engineer, Developer Tools", "roles": ["ai_engineer"], "levels": ["senior"]}
+{"id": "ttl-009", "split": "dev", "style": "plain", "title": "MLOps Engineer", "roles": ["mlops_engineer"], "levels": ["unknown"]}
+{"id": "ttl-010", "split": "test", "style": "plain", "title": "Senior Data Engineer (Streaming)", "roles": ["data_engineer"], "levels": ["senior"]}
+{"id": "ttl-011", "split": "dev", "style": "plain", "title": "Computer Vision Engineer", "roles": ["computer_vision_engineer"], "levels": ["unknown"]}
+{"id": "ttl-012", "split": "test", "style": "plain", "title": "Research Scientist, Speech", "roles": ["research_scientist"], "levels": ["unknown"]}
+{"id": "ttl-013", "split": "dev", "style": "plain", "title": "Applied Scientist - Search", "roles": ["applied_scientist"], "levels": ["unknown"]}
+{"id": "ttl-014", "split": "test", "style": "plain", "title": "NLP Engineer", "roles": ["nlp_engineer"], "levels": ["unknown"]}
+{"id": "ttl-015", "split": "dev", "style": "plain", "title": "AI Product Manager", "roles": ["ai_product_manager"], "levels": ["unknown"]}
+{"id": "ttl-016", "split": "test", "style": "plain", "title": "AI Safety Researcher", "roles": ["ai_safety_researcher"], "levels": ["unknown"]}
+{"id": "ttl-017", "split": "dev", "style": "leadership", "title": "Head of Data Science", "roles": ["data_scientist"], "levels": ["principal"]}
+{"id": "ttl-018", "split": "test", "style": "leadership", "title": "Director of Machine Learning", "roles": ["ml_engineer", "other"], "levels": ["principal"]}
+{"id": "ttl-019", "split": "dev", "style": "leadership", "title": "Head of AI", "roles": ["ai_engineer", "other"], "levels": ["principal"]}
+{"id": "ttl-020", "split": "test", "style": "leadership", "title": "VP, Data Engineering", "roles": ["data_engineer"], "levels": ["principal"]}
+{"id": "ttl-021", "split": "dev", "style": "leadership", "title": "Chief Data Scientist", "roles": ["data_scientist"], "levels": ["principal"]}
+{"id": "ttl-022", "split": "test", "style": "leadership", "title": "Engineering Manager, Machine Learning", "roles": ["ml_engineer"], "levels": ["lead", "unknown"]}
+{"id": "ttl-023", "split": "dev", "style": "leadership", "title": "Staff Machine Learning Engineer", "roles": ["ml_engineer"], "levels": ["senior", "principal"]}
+{"id": "ttl-024", "split": "test", "style": "leadership", "title": "Principal Machine Learning Engineer", "roles": ["ml_engineer"], "levels": ["principal"]}
+{"id": "ttl-025", "split": "dev", "style": "leadership", "title": "Technical Lead - Machine Learning Platform", "roles": ["mlops_engineer", "ml_engineer"], "levels": ["lead"]}
+{"id": "ttl-026", "split": "test", "style": "leadership", "title": "Data Science Manager", "roles": ["data_scientist"], "levels": ["lead", "unknown"]}
+{"id": "ttl-027", "split": "dev", "style": "leadership", "title": "Senior Staff Engineer, ML Infrastructure", "roles": ["mlops_engineer"], "levels": ["senior", "principal"]}
+{"id": "ttl-028", "split": "test", "style": "leadership", "title": "Principal Research Scientist", "roles": ["research_scientist"], "levels": ["principal"]}
+{"id": "ttl-029", "split": "dev", "style": "leadership", "title": "Lead Computer Vision Scientist", "roles": ["computer_vision_engineer", "research_scientist"], "levels": ["lead"]}
+{"id": "ttl-030", "split": "dev", "style": "early_career", "title": "Graduate Data Scientist (September 2027)", "roles": ["data_scientist"], "levels": ["junior"]}
+{"id": "ttl-031", "split": "test", "style": "early_career", "title": "Machine Learning Intern", "roles": ["ml_engineer"], "levels": ["junior"]}
+{"id": "ttl-032", "split": "dev", "style": "early_career", "title": "Data Engineering Apprentice, Level 5", "roles": ["data_engineer"], "levels": ["junior"]}
+{"id": "ttl-033", "split": "test", "style": "early_career", "title": "Trainee Data Engineer", "roles": ["data_engineer"], "levels": ["junior"]}
+{"id": "ttl-034", "split": "dev", "style": "early_career", "title": "Associate Data Scientist", "roles": ["data_scientist"], "levels": ["junior"]}
+{"id": "ttl-035", "split": "test", "style": "early_career", "title": "Entry Level AI Engineer", "roles": ["ai_engineer"], "levels": ["junior"]}
+{"id": "ttl-036", "split": "dev", "style": "early_career", "title": "Jr. ML Engineer", "roles": ["ml_engineer"], "levels": ["junior"]}
+{"id": "ttl-037", "split": "test", "style": "early_career", "title": "Placement Student - Data Science", "roles": ["data_scientist"], "levels": ["junior"]}
+{"id": "ttl-038", "split": "dev", "style": "early_career", "title": "Mid-level Machine Learning Engineer", "roles": ["ml_engineer"], "levels": ["mid"]}
+{"id": "ttl-039", "split": "test", "style": "early_career", "title": "Data Scientist II", "roles": ["data_scientist"], "levels": ["mid"]}
+{"id": "ttl-040", "split": "dev", "style": "early_career", "title": "Mid Data Engineer - Leeds", "roles": ["data_engineer"], "levels": ["mid"]}
+{"id": "ttl-041", "split": "dev", "style": "variant", "title": "Generative AI Engineer", "roles": ["ai_engineer"], "levels": ["unknown"]}
+{"id": "ttl-042", "split": "test", "style": "variant", "title": "LLM Engineer (RAG)", "roles": ["ai_engineer"], "levels": ["unknown"]}
+{"id": "ttl-043", "split": "dev", "style": "variant", "title": "GenAI Developer", "roles": ["ai_engineer"], "levels": ["unknown"]}
+{"id": "ttl-044", "split": "test", "style": "variant", "title": "Machine Learning Scientist", "roles": ["research_scientist", "applied_scientist", "ml_engineer", "data_scientist"], "levels": ["unknown"]}
+{"id": "ttl-045", "split": "dev", "style": "variant", "title": "Machine Learning Researcher", "roles": ["research_scientist"], "levels": ["unknown"]}
+{"id": "ttl-046", "split": "test", "style": "variant", "title": "Research Engineer, Foundation Models", "roles": ["ai_engineer", "ml_engineer", "research_scientist"], "levels": ["unknown"]}
+{"id": "ttl-047", "split": "dev", "style": "variant", "title": "Natural Language Processing Engineer", "roles": ["nlp_engineer"], "levels": ["unknown"]}
+{"id": "ttl-048", "split": "test", "style": "variant", "title": "Perception Engineer - Autonomous Vehicles", "roles": ["computer_vision_engineer"], "levels": ["unknown"]}
+{"id": "ttl-049", "split": "dev", "style": "variant", "title": "ML Platform Engineer", "roles": ["mlops_engineer"], "levels": ["unknown"]}
+{"id": "ttl-050", "split": "test", "style": "variant", "title": "Analytics Engineer", "roles": ["data_engineer", "other"], "levels": ["unknown"]}
+{"id": "ttl-051", "split": "dev", "style": "variant", "title": "Alignment Researcher", "roles": ["ai_safety_researcher"], "levels": ["unknown"]}
+{"id": "ttl-052", "split": "test", "style": "variant", "title": "Product Manager, Machine Learning", "roles": ["ai_product_manager"], "levels": ["unknown"]}
+{"id": "ttl-053", "split": "dev", "style": "variant", "title": "Senior Product Manager - AI Search", "roles": ["ai_product_manager"], "levels": ["senior"]}
+{"id": "ttl-054", "split": "test", "style": "variant", "title": "Prompt Engineer", "roles": ["ai_engineer"], "levels": ["unknown"]}
+{"id": "ttl-055", "split": "dev", "style": "variant", "title": "Big Data Developer", "roles": ["data_engineer"], "levels": ["unknown"]}
+{"id": "ttl-056", "split": "dev", "style": "messy", "title": "Snr Data Scientist - Fraud", "roles": ["data_scientist"], "levels": ["senior"]}
+{"id": "ttl-057", "split": "test", "style": "messy", "title": "SENIOR ML ENGINEER - £90K - REMOTE UK", "roles": ["ml_engineer"], "levels": ["senior"]}
+{"id": "ttl-058", "split": "dev", "style": "messy", "title": "Data Scientist/Machine Learning Engineer", "roles": ["data_scientist", "ml_engineer"], "levels": ["unknown"]}
+{"id": "ttl-059", "split": "test", "style": "messy", "title": "x3 AI Engineers needed, immediate start", "roles": ["ai_engineer"], "levels": ["unknown"]}
+{"id": "ttl-060", "split": "dev", "style": "messy", "title": "Python Developer (Machine Learning) - Outside IR35", "roles": ["ml_engineer", "other"], "levels": ["unknown"]}
+{"id": "ttl-061", "split": "test", "style": "messy", "title": "Senior CV Engineer (Computer Vision), Farnborough", "roles": ["computer_vision_engineer"], "levels": ["senior"]}
+{"id": "ttl-062", "split": "dev", "style": "messy", "title": "Data Engineer with leadership ambitions", "roles": ["data_engineer"], "levels": ["unknown"]}
+{"id": "ttl-063", "split": "dev", "style": "near_miss", "title": "Lead Generation Executive, AI Start-up", "roles": ["other"], "levels": ["unknown"]}
+{"id": "ttl-064", "split": "test", "style": "near_miss", "title": "Account Executive, Machine Learning Platform", "roles": ["other"], "levels": ["unknown"]}
+{"id": "ttl-065", "split": "dev", "style": "near_miss", "title": "Data Centre Engineer", "roles": ["other"], "levels": ["unknown"]}
+{"id": "ttl-066", "split": "test", "style": "near_miss", "title": "Data Entry Clerk", "roles": ["other"], "levels": ["unknown"]}
+{"id": "ttl-067", "split": "dev", "style": "near_miss", "title": "CV Engineer - Commercial Vehicles", "roles": ["other"], "levels": ["unknown"]}
+{"id": "ttl-068", "split": "test", "style": "near_miss", "title": "Senior Accountant", "roles": ["other"], "levels": ["senior"]}
+{"id": "ttl-069", "split": "dev", "style": "near_miss", "title": "Software Engineer", "roles": ["other"], "levels": ["unknown"]}
+{"id": "ttl-070", "split": "test", "style": "near_miss", "title": "Lead Data Entry Administrator", "roles": ["other"], "levels": ["lead"]}

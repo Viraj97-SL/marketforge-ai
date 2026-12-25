@@ -1,0 +1,18 @@
+{
+  "rest apis": "rest api",
+  "c++20": "c++",
+  "scikit‑learn": "scikit-learn",
+  "ros 2": "ros2",
+  "apache flink": "flink",
+  "apache iceberg": "iceberg",
+  "microsoft excel": "excel",
+  "microsoft power bi": "power bi",
+  "microsoft sql server": "sql server",
+  "nvidia tensorrt": "tensorrt",
+  "jetson": "nvidia jetson",
+  "nvidia cuda": "cuda",
+  "aws ecs": "ecs",
+  "aws eks": "eks",
+  "aws lambda": "lambda",
+  "glue": "aws glue"
+}

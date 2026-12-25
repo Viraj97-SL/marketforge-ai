@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 BASELINE = Path("scripts/ci/lint_baseline.json")
-TARGETS = ("src", "tests", "scripts/ci")
+TARGETS = ("src", "tests", "scripts/ci", "evals")
 
 Counts = dict[str, dict[str, int]]
 
