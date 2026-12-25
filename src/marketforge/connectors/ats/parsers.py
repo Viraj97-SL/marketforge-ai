@@ -115,6 +115,7 @@ def _parse_lever(job: dict[str, Any], board: Board) -> RawJob | None:
         work_model=WORK_MODELS.get(str(job.get("workplaceType")).lower(), "unknown"),
         posted=datetime.fromtimestamp(created / 1000, tz=UTC).date() if created else None,
         pay=_lever_pay(job),
+        raw_pay=job.get("salaryRange"),
     )
 
 
@@ -154,6 +155,7 @@ def _parse_ashby(job: dict[str, Any], board: Board) -> RawJob | None:
         work_model=mode or ("remote" if job.get("isRemote") else "unknown"),
         posted=iso_date(job.get("publishedAt")),
         pay=_ashby_pay(job),
+        raw_pay=(job.get("compensation") or {}).get("summaryComponents"),
     )
 
 

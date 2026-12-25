@@ -20,6 +20,7 @@ from marketforge.agents.data_collection.source_health import record_error, recor
 from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
+from marketforge.models.pay import SourcePay
 
 logger = structlog.get_logger(__name__)
 
@@ -134,6 +135,12 @@ class AdzunaConnector(JobSourceConnector):
             location=loc,
             salary_min=r.get("salary_min"),
             salary_max=r.get("salary_max"),
+            source_pay=SourcePay(
+                r.get("salary_min"),
+                r.get("salary_max"),
+                "GBP",  # we only call the /gb/ service
+                {"salary_is_predicted": r.get("salary_is_predicted")},
+            ),
             description=desc[:10_000],
             url=r.get("redirect_url", ""),
             source="adzuna", found_by="feed",
