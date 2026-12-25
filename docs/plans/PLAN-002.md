@@ -16,19 +16,19 @@
 ## Tasks
 
 ### A. Protect production
-- [ ] **T1. Backend CI** (FR-6, FR-8). Install the pinned requirements, import the API and the worker, run the tests, and compare `api/` with the pinned core commit. Repair stale tests without weakening them, and list each one changed. Tests: AC-4, AC-6.
-- [ ] **T2. Frontend CI** (FR-7). Type check, lint and build. Tests: AC-5.
+- [x] **T1. Backend CI** (FR-6, FR-8). Install the pinned requirements, import the API and the worker, run the tests, and compare `api/` with the pinned core commit. Repair stale tests without weakening them, and list each one changed. Tests: AC-4, AC-6.
+- [x] **T2. Frontend CI** (FR-7). Type check, lint and build. Tests: AC-5.
 - [ ] **T3. Railway waits for CI** (FR-12). **Owner turns the setting on.** I then push a branch-only test and confirm the next release waited. Tests: AC-9.
 
 ### B. Checks that mean something
 - [x] **T4. Lint baseline** (FR-1, FR-3). Record today's findings per file and rule. New ones fail. Run `mypy --strict` on the listed modules. Tests: AC-1.
-- [ ] **T5. Audit and secret scan** (FR-4, FR-5). In all three repos, with dated exceptions. Pin actions to commits and make workflows read-only. Tests: AC-2, AC-3. Core repo done.
+- [x] **T5. Audit and secret scan** (FR-4, FR-5). In all three repos, with dated exceptions. Pin actions to commits and make workflows read-only. Tests: AC-2, AC-3.
 - [x] **T6. Coverage** (FR-15). Print what is left out, and remove the upload that always fails.
 
 ### C. Repeatable builds
-- [ ] **T7. Backend lockfile** (FR-10). Hashed, with CPU-only PyTorch and a pinned `uv`. Compare two builds. Tests: AC-8.
-- [ ] **T8. Remove unused copies** (FR-9). Build and start the API and worker without them first. Update the backend's `CLAUDE.md` and `README.md`, which still say the copies are live. Tests: AC-7.
-- [ ] **T9. Dependabot** (FR-11). Weekly and grouped, with security updates at once. Core repo done.
+- [x] **T7. Backend lockfile** (FR-10). Hashed, with CPU-only PyTorch and a pinned `uv`. Compare two builds. Tests: AC-8.
+- [x] **T8. Remove unused copies** (FR-9). Build and start the API and worker without them first. Update the backend's `CLAUDE.md` and `README.md`, which still say the copies are live. Tests: AC-7.
+- [x] **T9. Dependabot** (FR-11). Weekly and grouped, with security updates at once.
 
 ### D. Finish
 - [ ] **T10. Release check** (FR-14). A workflow that calls the live site after each release. It also confirms that www.marketforge.digital may call the API. Tests: AC-10.
