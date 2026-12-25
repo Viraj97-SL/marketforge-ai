@@ -93,8 +93,27 @@ def test_choice_keeps_the_offered_spelling() -> None:
     offered = ["Apache  Spark", "dbt", "Rust"]
     assert chosen_from(["apache spark", "DBT", "dbt"], offered) == ["Apache  Spark", "dbt"]
     assert chosen_from([], offered) == []
-    assert chosen_from(["dbt", "Cobol"], offered) is None
+    assert chosen_from(["dbt", "Cobol"], offered) == ["dbt"]
+    assert chosen_from(["Cobol", " "], offered) is None
     assert chosen_from(None, offered) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "offered", "expected"),
+    [
+        ("AWS", "Experience with AWS", ["AWS"]),
+        ("power bi", "proficiency in Power  BI", ["Power  BI"]),
+        ("PyMC", "PyMC &bull", ["PyMC"]),
+        ("C", "Experience with C++", None),
+        ("Node", "knowledge of Node.js", None),
+        ("Ray", "an array of tools", None),
+        ("AWS and Zebracorn", "Experience with AWS", None),
+    ],
+)
+def test_a_skill_inside_an_offered_phrase_counts(
+    name: str, offered: str, expected: list[str] | None
+) -> None:
+    assert chosen_from([name], [offered]) == expected
 
 
 # ── Skill gate ────────────────────────────────────────────────────────────────
@@ -111,7 +130,7 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> tuple[LLMGate, dict[str, Any]]:
 
 @pytest.mark.parametrize(
     "answer",
-    [["dbt", "Injected"], {"skills": ["dbt"]}, "dbt", ["dbt", 1], [["dbt"]], "", RuntimeError()],
+    [["Injected"], {"skills": ["dbt"]}, "dbt", ["dbt", 1], [["dbt"]], "", RuntimeError()],
 )
 def test_gate_discards_a_bad_reply_and_does_not_store_it(
     gate: Any, reply: Any, answer: Any
@@ -121,6 +140,12 @@ def test_gate_discards_a_bad_reply_and_does_not_store_it(
     assert gate[1] == {}
     gate[0].resolve(["dbt", "Rust"])
     assert len(calls) == 2
+
+
+def test_gate_drops_only_the_terms_it_did_not_offer(gate: Any, reply: Any) -> None:
+    reply(["dbt", "Injected"])
+    assert gate[0].resolve(["dbt", "Rust"]) == ["dbt"]
+    assert [entry["skills"] for entry in gate[1].values()] == [["dbt"]]
 
 
 def test_gate_stores_a_good_reply(gate: Any, reply: Any) -> None:
