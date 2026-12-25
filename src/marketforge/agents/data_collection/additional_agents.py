@@ -21,13 +21,14 @@ import structlog
 
 from marketforge.agents.base import DeepAgent
 from marketforge.agents.data_collection.board_fetch import fetch_board
+from marketforge.agents.data_collection.board_upkeep import follow_up
 from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
 from marketforge.connectors.ats import BOARDS, Board, has_board
 from marketforge.connectors.career_page import parse_career_page
 from marketforge.connectors.ids import stable_job_id
 from marketforge.connectors.page_fetcher import PageFetcher
-from marketforge.memory.company_boards import active_boards
+from marketforge.memory.company_boards import Check, active_boards
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
@@ -161,7 +162,8 @@ class ATSDirectDeepAgent(DeepAgent):
 
     plan():    Takes the active boards in market.company_boards.
     execute(): Fetches every board, at most 6 at once. A board that fails is
-               recorded by name and does not affect the others.
+               recorded by name and does not affect the others. Then the finder
+               looks again for the boards of companies that lost theirs.
     reflect(): Keeps a moving average of jobs per board.
     """
 
@@ -174,6 +176,7 @@ class ATSDirectDeepAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         boards: tuple[Board, ...] = plan["boards"]
         limit = asyncio.Semaphore(_ATS_CONCURRENCY)
+        checks: dict[str, Check] = {}
         async with httpx.AsyncClient(
             timeout=_ATS_TIMEOUT_S, transport=_ATS_TRANSPORT,
             headers={"User-Agent": "MarketForgeBot/0.1"},
@@ -181,9 +184,10 @@ class ATSDirectDeepAgent(DeepAgent):
 
             async def fetch(board: Board) -> list[RawJob] | None:
                 async with limit:
-                    return await fetch_board(client, board)
+                    return await fetch_board(client, board, checks)
 
             results = await asyncio.gather(*[fetch(board) for board in boards])
+        await follow_up(checks)
 
         jobs = [job for found in results if found for job in found]
         yield_map = {b.key: len(found) for b, found in zip(boards, results) if found is not None}

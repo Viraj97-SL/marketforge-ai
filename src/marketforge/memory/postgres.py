@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool, StaticPool
 
 from marketforge.config.settings import settings
-from marketforge.memory.columns import add_missing_column
+from marketforge.memory.columns import add_missing_column, ensure_board_columns
 
 logger = structlog.get_logger(__name__)
 
@@ -592,6 +592,7 @@ def init_database() -> None:
         conn.commit()
 
     add_missing_column(engine, "jobs", "found_by", "TEXT")
+    ensure_board_columns(engine)
 
     logger.info("database.init.complete", dialect=engine.dialect.name)
 
