@@ -24,6 +24,7 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.memory import MemorySaver
 
 from marketforge.agents.graphs.states import UserInsightsState
+from marketforge.agents.user_insights.figures import NOT_AVAILABLE, salary_text, share_text
 from marketforge.agents.user_insights.lead_agent import UserInsightsLeadAgent
 from marketforge.agents.graphs.security import run_security_check
 
@@ -149,7 +150,7 @@ async def compute_gaps(state: UserInsightsState) -> dict:
             }
     except Exception as exc:
         logger.warning("user_insights.snapshot_load_failed", error=str(exc))
-        snapshot = {"top_skills": {}, "salary_p50": 65_000, "sponsorship_rate": 0.12}
+        snapshot = {}  # no figures rather than made-up ones
 
     # Compute skill gaps — ranked by market demand
     top_skills    = list(snapshot.get("top_skills", {}).keys())
@@ -198,13 +199,13 @@ async def sector_fit(state: UserInsightsState) -> dict:
     }
 
     results: list[dict] = []
-    sponsorship_rate = snapshot.get("sponsorship_rate", 0.12)
+    sponsorship_rate = snapshot.get("sponsorship_rate")
 
     for sector, keywords in SECTORS.items():
         overlap   = sum(1 for kw in keywords if any(kw in u for u in user_skills))
         fit_score = round(overlap / len(keywords), 2)
         entry: dict[str, Any] = {"sector": sector, "fit_score": fit_score}
-        if visa_needed:
+        if visa_needed and sponsorship_rate is not None:
             entry["sponsorship_rate"] = round(sponsorship_rate * 100, 1)
         results.append(entry)
 
@@ -247,8 +248,9 @@ Experience level: {level}
 
 CURRENT MARKET DATA:
 Top demanded skills for {role}: {market_skills}
-Salary benchmarks: P25=£{p25:,} / P50=£{p50:,} / P75=£{p75:,}
-Sponsorship rate: {sponsorship_pct}%
+Salary benchmarks: {salaries}
+Sponsorship rate: {sponsorship}
+Where a figure is "not available", say so and give no figure of your own.
 
 SKILL GAPS (priority-ranked): {gaps}
 
@@ -264,11 +266,9 @@ Write four sections:
         skills          = ", ".join(user_skills[:15]) or "not specified",
         role            = target_role.replace("_", " ").title(),
         level           = exp_level,
-        market_skills   = ", ".join(top_skills),
-        p25             = int(snapshot.get("salary_p25") or 0),
-        p50             = int(snapshot.get("salary_p50") or 0),
-        p75             = int(snapshot.get("salary_p75") or 0),
-        sponsorship_pct = round((snapshot.get("sponsorship_rate") or 0) * 100, 1),
+        market_skills   = ", ".join(top_skills) or NOT_AVAILABLE,
+        salaries        = salary_text(snapshot),
+        sponsorship     = share_text(snapshot.get("sponsorship_rate")),
         gaps            = ", ".join(g["skill"] for g in skill_gaps[:6]) or "minimal gaps",
         sectors         = ", ".join(f"{s['sector']} ({s['fit_score']:.0%})" for s in sector_fit),
     )

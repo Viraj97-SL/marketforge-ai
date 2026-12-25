@@ -34,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- The career agent no longer states a made-up £65,000 median and 12% sponsorship rate when there is no market data. Missing figures are given to the model as "not available". (SPEC-007)
 - Adzuna is searched again. Its searches could match nothing, and after three empty runs each one was dropped for good. Titles are now searched, with paging. Pay that Adzuna estimated is not stored. (SPEC-001)
 - Recruiter boards are searched again; every agency had been dropped for a low score. A recruiter advert that names no place is no longer counted as London. (SPEC-001)
 - A source that makes no requests at all is reported as failed, not as empty. (SPEC-001)
