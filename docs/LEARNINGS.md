@@ -1,5 +1,15 @@
 # Learnings
 
+## 2026-12-25: A setting is always text when it comes from the environment (SPEC-004)
+**Assumed:** `Literal[1, 2]` is a safe type for `POSTINGS_METHOD`.
+**Actually:** the environment gives `"1"`, which is not in the list, so setting even the default would have stopped every service at startup.
+**Now:** it is an `int` with limits, and the test sets it through the environment.
+
+## 2026-12-25: To prove that nothing changed, record it before the change (SPEC-004)
+**Assumed:** tests of the new code would show that published figures stay the same.
+**Actually:** they only show what the new code does. The proof is a file written by the old code, with messy pay in it, that the new code must reproduce.
+**Now:** `tests/test_memory/published_before.json`. Do not regenerate it to make a test pass.
+
 ## 2026-12-24: "No jobs" and "could not look" must never look the same (SPEC-001)
 **Assumed:** a source returning zero jobs had no vacancies.
 **Actually:** Greenhouse and Ashby were called at addresses that answer 404 and 401, and 28 of 49 company names never existed. `except: return []` hid all of it, and a rule then disabled sources that looked empty.

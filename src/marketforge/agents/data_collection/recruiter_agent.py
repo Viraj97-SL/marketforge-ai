@@ -179,6 +179,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
             salary_min=sal_min,
             salary_max=sal_max,
             salary_currency=detect_salary_currency(content),
+            pay_text=content,  # the description begins with our own "Salary from" line
             description=desc[:8000],
             url=url,
             source="recruiter_boards",

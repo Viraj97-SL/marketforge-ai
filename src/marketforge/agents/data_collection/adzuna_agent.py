@@ -18,6 +18,7 @@ from marketforge.agents.data_collection.source_health import (
 from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
+from marketforge.models.pay import SourcePay
 
 logger = structlog.get_logger(__name__)
 
@@ -146,7 +147,7 @@ class AdzunaConnector(JobSourceConnector):
 
         # Adzuna guesses the pay when an advert gives none. A guess is not the
         # employer's figure, so it is left out.
-        guessed = str(r.get("salary_is_predicted", "0")) == "1"
+        guessed = str(r.get("salary_is_predicted")).lower() in ("1", "true")
         salary_min = None if guessed else r.get("salary_min")
         salary_max = None if guessed else r.get("salary_max")
 
@@ -157,6 +158,12 @@ class AdzunaConnector(JobSourceConnector):
             location=loc,
             salary_min=salary_min,
             salary_max=salary_max,
+            source_pay=SourcePay(
+                r.get("salary_min"),
+                r.get("salary_max"),
+                "GBP",  # we only call the /gb/ service
+                {"salary_is_predicted": r.get("salary_is_predicted")},
+            ),
             description=desc[:10_000],
             url=r.get("redirect_url", ""),
             source="adzuna", found_by="feed",

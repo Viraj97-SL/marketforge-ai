@@ -1,0 +1,52 @@
+"""SPEC-004 G3, rollout step 1: this release records more and publishes the same."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from sqlalchemy import Engine, text
+
+from marketforge.agents.market_analysis import lead_agent as analysis
+from tests.test_memory import published_scenario as scenario
+
+Db = tuple[Engine, str]
+
+
+@pytest.fixture
+def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
+    """The scenario of published_scenario.py, collected into an empty database."""
+    engine, prefix = db
+    monkeypatch.setattr(analysis, "get_sync_engine", lambda: engine)
+    with engine.begin() as conn:
+        for table in (*scenario.TABLES, "job_sources", "job_weeks", "backfill_log"):
+            conn.execute(text(f"DELETE FROM {prefix}{table}"))
+    scenario.collect(engine, prefix)
+    return db
+
+
+def test_everything_published_is_the_same_as_before(week: Db) -> None:
+    before = json.loads(scenario.GOLDEN.read_text(encoding="utf-8"))
+    scenario.analyse()
+    assert scenario.published(*week) == before
+
+
+def test_the_new_records_do_see_the_difference(week: Db) -> None:
+    """The scenario would prove nothing if the two methods agreed on it."""
+    engine, prefix = week
+    with engine.connect() as conn:
+        stored, in_sources = (
+            {
+                row[0]: row[1]
+                for row in conn.execute(
+                    text(
+                        f"SELECT salary_basis, COUNT(*) FROM {prefix}{table} GROUP BY salary_basis"
+                    )
+                )
+            }
+            for table in ("jobs", "job_sources")
+        )
+    assert min(stored[basis] for basis in ("source_field", "advert_text", "unverified")) > 0
+    # Pay that the source guessed is only in the source's own record.
+    assert in_sources["estimated"] > 0
+    assert "estimated" not in stored
