@@ -47,6 +47,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 - `scripts/bootstrap.py` fills the skill taxonomy on PostgreSQL, where it inserted nothing, and exits with 1 when the database or the taxonomy is not ready. (SPEC-005)
 - The quality check of model outputs runs again; its prompt could not be built. (SPEC-005)
+- Jobs outside the UK are no longer collected from Reed and other UK boards, and ones stored earlier are left out of the job list and city counts. (SPEC-004)
+- City counts read UK postcodes and London districts (`EC1N2NS` is London, `G21AL` is Glasgow), and no longer show regions as cities. `/market/cities` also returns `jobs_with_city`. (SPEC-004)
 - A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
 - Places such as "New South Wales" and "New England" are no longer taken for the UK. (SPEC-003)
 - Career and CV summaries describe the match score as text similarity out of 100, not as a percentage of job postings. A CV report without job data no longer uses a placeholder score. (SPEC-005)
