@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool, StaticPool
 
 from marketforge.config.settings import settings
+from marketforge.memory.columns import ensure_board_columns
 from marketforge.memory.migrations import migrate
 from marketforge.nlp.pay import job_pay, stored_basis
 
@@ -572,6 +573,7 @@ def init_database() -> None:
     """
     engine = get_sync_engine()
     migrate(engine, _DDL)
+    ensure_board_columns(engine)
     asked = settings.pipeline.postings_method
     if asked != 1:
         logger.warning(

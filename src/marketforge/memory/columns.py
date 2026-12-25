@@ -66,3 +66,11 @@ def add_missing_column(engine: Engine, table: str, column: str, definition: str)
     if live and schema:  # SQLite cannot set a default later, and our code does not rely on it
         run_ddl(engine, f"ALTER TABLE {target} ALTER COLUMN {column} SET DEFAULT {live[1]}")
     logger.info("database.column_added", table=table, column=column)
+
+
+def ensure_board_columns(engine: Engine) -> None:
+    """What the board finder needs in company_boards to recheck a board (SPEC-003 FR-8)."""
+    moment = "TEXT" if engine.dialect.name == "sqlite" else "TIMESTAMPTZ"
+    add_missing_column(engine, "company_boards", "website", "TEXT")
+    add_missing_column(engine, "company_boards", "failed_checks", "INTEGER NOT NULL DEFAULT 0")
+    add_missing_column(engine, "company_boards", "first_failed_at", moment)

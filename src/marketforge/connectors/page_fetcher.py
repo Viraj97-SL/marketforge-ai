@@ -54,7 +54,11 @@ Reason = Literal[
     "unsupported_type",
     "unsupported_encoding",
     "bad_response",
+    "robots_refused",
+    "robots_unavailable",
 ]
+ROBOTS_REASONS: frozenset[Reason] = frozenset({"robots_refused", "robots_unavailable"})
+RobotsCheck = Callable[[str], Awaitable[None]]  # raises PageFetchError to refuse a URL
 Resolver = Callable[[str, int], Awaitable[Sequence[str]]]
 
 
@@ -384,11 +388,13 @@ class PageFetcher:
         ssl_context: ssl.SSLContext | None = None,
         pacer: HostPacer | None = None,
         limits: Limits | None = None,
+        robots: RobotsCheck | None = None,
     ) -> None:
         self._backend = _CheckedBackend(resolve, backend or httpcore.AnyIOBackend())
         self._tls = ssl_context or httpx.create_ssl_context(trust_env=False)
         self._pacer = pacer or _shared_pacer
         self._limits = limits or Limits()
+        self._robots = robots
 
     async def get(self, url: str) -> Page:
         """Read a page, following redirects. Any HTTP status is a Page, not an error."""
@@ -399,8 +405,10 @@ class PageFetcher:
         loop = asyncio.get_running_loop()
         for _ in range(self._limits.max_redirects + 1):
             _check_url(target)
-            # robots.txt is not checked: that is a separate decision (SPEC-005). A check
-            # would go here, once per hop, raising PageFetchError with a new reason.
+            # Only new kinds of fetching pass a check (connectors/robots.py). Whether the
+            # older sources should is a separate decision (SPEC-005).
+            if self._robots is not None:
+                await self._robots(str(target))
             host = _ascii_host(target)
             async with self._pacer.turn(host.rstrip(".")):
                 started = loop.time()

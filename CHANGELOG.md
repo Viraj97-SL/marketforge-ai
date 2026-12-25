@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Job-board finder. It reads a company's website, detects a supported job system, and accepts the board only when its feed answers and the company name matches. Doubtful matches wait as `pending` in `market.company_boards`. Startups from funding news go through it. `BOARD_FINDER_ENABLED=false` switches it off. (SPEC-003)
+- A board that is gone (404) on at least 4 checks over 14 days is marked `lost`, and the finder looks for a new one. Other errors, such as 503, do not count. (SPEC-003)
+- Command to look up a list of companies: `python -m marketforge.agents.data_collection.find_boards`. It stores nothing without `--save`. (SPEC-003)
+- The finder obeys `robots.txt`. A refusal is reported as `blocked`. Existing sources are unchanged. (SPEC-003)
 - Records of which source showed which job, in which week and with what pay (`market.job_sources`, `market.job_weeks`), and when a job was first seen. Published figures do not use them yet. (SPEC-004)
 - One pay rule for all sources, which judges each amount by the words next to it. Its reading, and Adzuna's mark for pay that it predicted, are stored next to the old values. (SPEC-004)
 - `python -m marketforge.memory.backfill`: fills in these records for older jobs. It is a dry run unless `--apply` is given, and `--undo` takes a run back. (SPEC-004)

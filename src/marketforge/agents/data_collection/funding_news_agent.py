@@ -20,6 +20,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.board_upkeep import startups_without_board
 from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
 from marketforge.connectors.career_page import parse_career_page
@@ -146,6 +147,9 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
         ]
         scored.sort(key=lambda x: -x[0])
         top_candidates = [c for _, c in scored[:20]]  # probe top 20
+
+        # A startup with a job board needs no crawl: the board is read from the next run on.
+        top_candidates = await startups_without_board(top_candidates)
 
         # Step 4+5: Probe careers pages
         all_jobs: list[RawJob] = []

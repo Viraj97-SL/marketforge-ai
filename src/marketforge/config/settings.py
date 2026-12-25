@@ -52,6 +52,8 @@ class SourceSettings(BaseSettings):
 
     # ADZUNA_ENABLED=false stops all calls to Adzuna.
     adzuna_enabled: bool = True
+    # BOARD_FINDER_ENABLED=false stops looking for company job boards and marking lost ones.
+    board_finder_enabled: bool = True
 
     adzuna_daily_quota: int = 200
     reed_daily_quota:   int = 400
