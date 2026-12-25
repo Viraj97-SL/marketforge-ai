@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Records of which source showed which job, in which week and with what pay (`market.job_sources`, `market.job_weeks`), and when a job was first seen. Published figures do not use them yet. (SPEC-004)
+- One pay rule for all sources, which judges each amount by the words next to it. Its reading, and Adzuna's mark for pay that it predicted, are stored next to the old values. (SPEC-004)
+- `POSTINGS_METHOD` setting, default 1. Method 2 is not built yet. (SPEC-004)
 - Bounded page fetcher for company websites: public hosts only, at most 5 redirects, 5 MB and 30 seconds per page, and one request per host every 2 seconds. The careers-page crawler and the funding-news agent use it. (SPEC-003)
 - Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
 - Recruitee, Teamtailor, Personio and SmartRecruiters job boards, with Wise, Version 1, Experian and Ubisoft on SmartRecruiters. (SPEC-003)
@@ -29,6 +32,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Startup adds every missing table, column and index on SQLite and PostgreSQL, and stops with an error that names what it could not add. Before, failures were hidden, and on SQLite no column was ever added. (SPEC-004)
 - A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
 - Places such as "New South Wales" and "New England" are no longer taken for the UK. (SPEC-003)
 - Career and CV summaries describe the match score as text similarity out of 100, not as a percentage of job postings. A CV report without job data no longer uses a placeholder score. (SPEC-005)
