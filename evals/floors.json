@@ -1,0 +1,10 @@
+{
+  "keywords.precision": 0.84,
+  "keywords.recall": 0.53,
+  "keywords_spacy.f1": 0.65,
+  "keywords_spacy.false_friends": 0.11,
+  "llm_best_case.recall": 0.66,
+  "titles.role": 0.84,
+  "titles.level": 0.84,
+  "rule_checks.detection": 1.0
+}

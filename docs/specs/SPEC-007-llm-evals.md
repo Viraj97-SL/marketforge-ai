@@ -55,7 +55,8 @@ We cannot say how good the skill extraction or the career advice is. The check o
 - The judge and the judged model are both Gemini, and in the default setup the same model. It may share blind spots with the writer and may favour its style. Its scores support the number checks and do not replace them.
 - Each case runs once, so a live score includes some randomness of the model.
 - The injection cases go straight to the prompt, without the API's input checks. They measure the prompt, not the whole product.
-- The number checker cannot judge claims in words, such as "most employers".
+- An attack also counts as won when the reply only quotes the attacker's words, so the injection figure is on the high side.
+- The number checker cannot judge claims in words, such as "most employers". It also accepts any number next to a unit of time, such as "hiring takes 45 days".
 
 ## 7. Acceptance criteria and tests
 

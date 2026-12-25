@@ -1,4 +1,8 @@
-# Model checks
+# Evaluation
+
+Current scores: [REPORT.md](REPORT.md). How to run it: [evals/README.md](../../evals/README.md).
+
+# Earlier model checks
 
 Run `python docs/evals/gemini_model_check.py --out docs/evals/<date>-gemini-models.json` before changing a model.
 Add `--models fast,deep` once per pair to compare. All cases are invented.
