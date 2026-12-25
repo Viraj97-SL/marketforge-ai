@@ -47,6 +47,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Career and CV replies, and all errors, are sent with `Cache-Control: no-store`. (SPEC-005)
 - The security log stores keyed hashes instead of client addresses and keeps rows for 30 days. Addresses already stored are hashed when the API starts. (SPEC-005)
 - API and CV logs hold the type of an error, not its message. Log redaction also covers `app_id` and `app_key`. (SPEC-005)
+- A skill that the model shortens from an offered phrase ("AWS" from "experience with AWS") is kept, and only terms that were not offered are dropped. (SPEC-005)
 - Model replies for skills, paper summaries and quality checks must match a schema. Other replies are discarded and not cached, and a quality check without a usable answer counts as failed. (SPEC-005)
 - Adverts are stored as visible text: hidden page elements, comments and invisible characters are left out. (SPEC-005)
 - The Docker image runs as a non-root user, its base image is pinned by digest, and a failed model download or bootstrap fails the build. (SPEC-005)
