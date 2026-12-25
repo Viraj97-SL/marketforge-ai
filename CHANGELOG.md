@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Job-board finder. It reads a company's website, detects a supported job system, and accepts the board only when its feed answers and the company name matches. Doubtful matches wait as `pending` in `market.company_boards`. Startups from funding news go through it. `BOARD_FINDER_ENABLED=false` switches it off. (SPEC-003)
+- A board that is gone (404) on at least 4 checks over 14 days is marked `lost`, and the finder looks for a new one. Other errors, such as 503, do not count. (SPEC-003)
+- Command to look up a list of companies: `python -m marketforge.agents.data_collection.find_boards`. It stores nothing without `--save`. (SPEC-003)
+- The finder obeys `robots.txt`. A refusal is reported as `blocked`. Existing sources are unchanged. (SPEC-003)
 - Bounded page fetcher for company websites: public hosts only, at most 5 redirects, 5 MB and 30 seconds per page, and one request per host every 2 seconds. The careers-page crawler and the funding-news agent use it. (SPEC-003)
 - Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
 - Recruitee, Teamtailor, Personio and SmartRecruiters job boards, with Wise, Version 1, Experian and Ubisoft on SmartRecruiters. (SPEC-003)
