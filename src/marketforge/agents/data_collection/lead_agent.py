@@ -38,13 +38,14 @@ from marketforge.agents.data_collection.additional_agents import (
     ATSDirectDeepAgent,
     CareerPagesDeepCrawlerAgent,
 )
+from marketforge.agents.data_collection.ai_scraper_agent import AIScraperAgent
 from marketforge.agents.data_collection.funding_news_agent import FundingNewsDeepDiscoveryAgent
 from marketforge.agents.data_collection.recruiter_agent import RecruiterBoardsDeepAgent
 from marketforge.agents.data_collection.specialist_boards_agent import SpecialistBoardsDeepAgent
 from marketforge.connectors.places import is_outside_uk
 from marketforge.memory.postgres import AgentStateStore, JobStore, PipelineRunStore, init_database
 from marketforge.models.job import RawJob
-from marketforge.utils.cost_tracker import CostTracker
+from marketforge.utils.cost_tracker import CostTracker, use_cost_tracker
 
 logger = structlog.get_logger(__name__)
 
@@ -81,6 +82,7 @@ class DataCollectionLeadAgent(DeepAgent):
             "funding_news":     FundingNewsDeepDiscoveryAgent(),
             "recruiter_boards": RecruiterBoardsDeepAgent(),
             "specialist_boards":SpecialistBoardsDeepAgent(),
+            "ai_scraper":       AIScraperAgent(),
         }
         self._dedup_agent = DeduplicationCoordinatorAgent()
         self._job_store   = JobStore()
@@ -289,7 +291,9 @@ async def run_data_collection(run_id: str, cost_tracker: CostTracker | None = No
     context = {"run_id": run_id}
 
     try:
-        result = await lead.run(context, cost_tracker)
+        # Sub-agents are not given the tracker, but a model call must count towards the run's cap.
+        with use_cost_tracker(cost_tracker or CostTracker(run_id=run_id)):
+            result = await lead.run(context, cost_tracker)
     except Exception as exc:
         logger.error("data_collection.fatal", error=str(exc))
         run_store.finish(run_id, "failed")

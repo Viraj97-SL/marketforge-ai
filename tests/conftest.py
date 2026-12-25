@@ -22,3 +22,6 @@ for _key in ("ADZUNA_APP_ID", "ADZUNA_APP_KEY", "REED_API_KEY", "TAVILY_API_KEY"
 os.environ.setdefault("GEMINI_API_KEY", "test_key_not_real")
 os.environ.setdefault("LANGCHAIN_TRACING_V2", "false")
 os.environ.setdefault("ENVIRONMENT", "development")
+# Never message the owner from a test, whatever the developer's .env holds.
+for _key in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"):
+    os.environ[_key] = ""

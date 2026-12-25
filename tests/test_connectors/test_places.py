@@ -12,6 +12,7 @@ ABROAD = [
     "Stockholm", "Kharkiv", "South Africa", "Saint-Tropez", "Warsaw", "Pisa", "Netherlands",
     "Berlin, Germany", "New York, NY", "Cambridge, Massachusetts", "London, Ontario, Canada",
     "Remote - Spain", "  germany ",
+    "New York, Lincoln",  # how Adzuna places jobs in New York City
 ]  # fmt: skip
 IN_UK = [
     "London", "UK", "United Kingdom", "Remote", "hybrid", "", None, "EC1N2NS", "Saltley",

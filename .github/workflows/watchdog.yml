@@ -1,0 +1,49 @@
+name: Watchdog
+
+# Checks the live system from outside Railway and alerts through Telegram (SPEC-006, FR-10).
+# GitHub switches a schedule off after 60 days without activity in a public repository.
+on:
+  schedule:
+    - cron: "23 * * * *"  # away from the full hour, when GitHub is busiest
+  workflow_dispatch:       # also sends a message when all is well, to test the secrets
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watchdog  # two runs at once would send the same alert twice
+
+jobs:
+  check:
+    name: Check the live system
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # A cache entry cannot be changed, so each change is saved under a new name
+      # and the newest one is restored.
+      - name: Restore what was already sent
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: watchdog-state.json
+          key: watchdog-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: watchdog-
+      - name: Check and alert
+        id: check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          WATCHDOG_REPORT_OK: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          before="$(cat watchdog-state.json 2>/dev/null || true)"
+          python3 scripts/ci/watchdog.py watchdog-state.json
+          after="$(cat watchdog-state.json 2>/dev/null || true)"
+          [ "$before" = "$after" ] || echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Remember what was sent
+        if: steps.check.outputs.changed == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: watchdog-state.json
+          key: watchdog-${{ github.run_id }}-${{ github.run_attempt }}

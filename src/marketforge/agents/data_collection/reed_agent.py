@@ -19,6 +19,7 @@ from marketforge.agents.data_collection.source_health import record_error, recor
 from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
+from marketforge.models.pay import SourcePay
 from marketforge.utils.visible_text import visible_text
 
 logger = structlog.get_logger(__name__)
@@ -120,6 +121,14 @@ class ReedConnector(JobSourceConnector):
             location=r.get("locationName", "UK"),
             salary_min=r.get("minimumSalary"),
             salary_max=r.get("maximumSalary"),
+            # Not confirmed by Reed's own page: whether a search result names its
+            # currency. Reed is a UK site, so pounds are assumed when it does not.
+            source_pay=SourcePay(
+                r.get("minimumSalary"),
+                r.get("maximumSalary"),
+                r.get("currency") or "GBP",
+                {k: r[k] for k in ("currency", "salaryType") if k in r},
+            ),
             description=desc[:10_000],
             url=r.get("jobUrl", ""),
             source="reed", found_by="feed",

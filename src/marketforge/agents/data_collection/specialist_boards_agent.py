@@ -239,6 +239,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                 title=title, company=company, location=location[:100],
                 salary_min=sal_min, salary_max=sal_max,
                 salary_currency=detect_salary_currency(f"{sal_text} {desc}"),
+                pay_text=f"Salary: {sal_text}\n{desc}" if sal_text else None,
                 description=desc[:4000], url=href,
                 source="specialist_boards", found_by="page_data",
             ))

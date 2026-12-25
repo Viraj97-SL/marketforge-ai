@@ -79,4 +79,5 @@ def parse(offer: dict[str, Any], board: Board) -> RawJob | None:
         work_model=_work_model(offer),
         posted=iso_date(offer.get("published_at")),
         pay=_pay(offer),
+        raw_pay=offer.get("salary"),
     )

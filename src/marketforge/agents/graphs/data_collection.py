@@ -42,6 +42,7 @@ from marketforge.agents.data_collection.additional_agents import (
     ATSDirectDeepAgent,
     CareerPagesDeepCrawlerAgent,
 )
+from marketforge.agents.data_collection.ai_scraper_agent import AIScraperAgent
 from marketforge.agents.data_collection.funding_news_agent import FundingNewsDeepDiscoveryAgent
 from marketforge.agents.data_collection.persistence import save_collection
 from marketforge.agents.data_collection.source_health import (
@@ -72,6 +73,7 @@ _SCRAPER_FACTORY: dict[str, Any] = {
     "funding_news":      FundingNewsDeepDiscoveryAgent,
     "recruiter_boards":  RecruiterBoardsDeepAgent,
     "specialist_boards": SpecialistBoardsDeepAgent,
+    "ai_scraper":        AIScraperAgent,
 }
 
 _ALL_SOURCES: list[str] = list(_SCRAPER_FACTORY.keys())

@@ -34,12 +34,19 @@ Checked live on 2026-12-25:
 
 ### Release C: the finder
 - [ ] **T6. Safe page fetcher.** Public addresses only, checked again on every redirect, with limits on size and time. The careers-page reader moves to it too.
-- [ ] **T7. Board finder** (FR-4 to FR-6). Detect, confirm through the feed, and compare names. Doubtful matches wait in a list. Tests: AC-4 to AC-7.
-- [ ] **T8. Rechecks and funding news** (FR-8, FR-9). Tests: AC-8.
-- [ ] **T9. Find more companies.** Run the finder over a list of UK AI employers taken from our own stored jobs, then report how many boards were found and how many companies are left.
+- [x] **T7. Board finder** (FR-4 to FR-6). Detect, confirm through the feed, and compare names. Doubtful matches wait in a list. Tests: AC-4 to AC-7.
+- [x] **T8. Rechecks and funding news** (FR-8, FR-9). Collection runs twice a week and already asks every board, so its answers are the checks. Tests: AC-8.
+- [ ] **T9. Find more companies.** Run the finder over a list of UK AI employers taken from our own stored jobs, then report how many boards were found and how many companies are left. The command is ready (below). It has not been run, because that needs the production database and open network access.
+
+```
+python -m marketforge.agents.data_collection.find_boards --search --limit 100          # report only
+python -m marketforge.agents.data_collection.find_boards --file companies.csv --save   # company,website
+```
+
+Stored jobs rarely give a company's website. `--search` looks each one up with Tavily, at one search per company, up to `TAVILY_DAILY_QUOTA` (100). A board found that way is accepted only if its feed also has a UK AI job. Set a pending board to `active` to accept it, or to `paused` to refuse it.
 
 ### Then stop
-- [ ] **T10. Decide on the AI scraper.** With T9's numbers, I propose a separate plan for FR-10 to FR-16.
+- [ ] **T10. Decide on the AI scraper.** With T9's numbers, I propose a separate plan for FR-10 to FR-16. The plan is [PLAN-004](PLAN-004.md). It was written before T9 was run, so those numbers are still missing.
 
 ## Test plan
 
