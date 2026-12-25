@@ -23,7 +23,8 @@ The labels were committed before the scoring code existed and before the product
 - `non_skills`: words that look tempting and are wrong here: places, people, benefits, whole fields such as "machine learning" (the product's own prompt excludes these), and ordinary words such as "go", "spark" or "rest".
 - `optional`: terms that sensible people would argue about, such as "NLP" or "dashboards". They count neither for nor against.
 - Every label is written as it appears in the advert. Anything the product returns that is in neither `skills` nor `optional` counts as wrong, so the lists must be complete.
-- Names are compared after the product's own alias list, so "Postgres" equals "PostgreSQL" and "S3" counts as "AWS". A wrong alias in that list is therefore not measured.
+- Names are compared after the product's own alias list, so "Postgres" equals "PostgreSQL" and "S3" counts as "AWS". A wrong alias in that list is therefore not measured. `same_as.json` adds a few spellings the product's list lacks, such as "REST APIs".
+- When a label contains another product name ("PyTorch Lightning", "Azure OpenAI"), returning only the shorter name counts neither for nor against, and the full name still counts as missed.
 
 **Titles**
 - A title may have several accepted roles or levels when it is unclear.
