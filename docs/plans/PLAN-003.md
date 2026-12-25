@@ -46,7 +46,7 @@ python -m marketforge.agents.data_collection.find_boards --file companies.csv --
 Stored jobs rarely give a company's website. `--search` looks each one up with Tavily, at one search per company, up to `TAVILY_DAILY_QUOTA` (100). A board found that way is accepted only if its feed also has a UK AI job. Set a pending board to `active` to accept it, or to `paused` to refuse it.
 
 ### Then stop
-- [ ] **T10. Decide on the AI scraper.** With T9's numbers, I propose a separate plan for FR-10 to FR-16.
+- [ ] **T10. Decide on the AI scraper.** With T9's numbers, I propose a separate plan for FR-10 to FR-16. The plan is [PLAN-004](PLAN-004.md). It was written before T9 was run, so those numbers are still missing.
 
 ## Test plan
 
