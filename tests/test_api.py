@@ -141,6 +141,22 @@ class TestHealthEndpoint:
         data = client.get("/api/v1/health").json()
         assert data["jobs_total"] >= 0
 
+    def test_only_a_successful_ingest_counts_as_fresh_data(self, client):
+        from sqlalchemy import text
+        from marketforge.memory.postgres import get_sync_engine
+        before = client.get("/api/v1/health").json()["last_ingestion"]
+        with get_sync_engine().begin() as conn:
+            conn.execute(text("""
+                INSERT INTO pipeline_runs (run_id, dag_name, status, started_at, completed_at)
+                VALUES ('late_failed', 'worker_ingest', 'failed', :now, :now),
+                       ('late_retrain', 'worker_retrain', 'success', :now, :now)
+            """), {"now": datetime.utcnow().isoformat()})
+        try:
+            assert client.get("/api/v1/health").json()["last_ingestion"] == before
+        finally:
+            with get_sync_engine().begin() as conn:
+                conn.execute(text("DELETE FROM pipeline_runs WHERE run_id LIKE 'late_%'"))
+
     def test_health_with_recent_run_shows_healthy(self, client):
         """With a pipeline run 1 hour ago the platform should be healthy."""
         data = client.get("/api/v1/health").json()

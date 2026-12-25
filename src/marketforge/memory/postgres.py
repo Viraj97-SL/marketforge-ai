@@ -906,8 +906,11 @@ class PipelineRunStore:
             conn.commit()
 
     def finish(self, run_id: str, status: str, **kwargs: Any) -> None:
+        """Update a run. The status "running" stores progress and leaves the run open."""
         import json as _json
-        now  = datetime.utcnow().isoformat()
+        # /health reports the latest completed_at as the age of the data, so a run
+        # that is killed halfway must not have one.
+        completed = None if status == "running" else datetime.utcnow().isoformat()
         # Serialise any list/dict values to JSON for JSONB / TEXT columns
         safe = {}
         for k, v in kwargs.items():
@@ -918,7 +921,7 @@ class PipelineRunStore:
                 UPDATE {self._table}
                 SET completed_at = :_now, status = :_status {', ' + set_parts if set_parts else ''}
                 WHERE run_id = :run_id
-            """), {"run_id": run_id, "_now": now, "_status": status, **safe})
+            """), {"run_id": run_id, "_now": completed, "_status": status, **safe})
             conn.commit()
 
 
