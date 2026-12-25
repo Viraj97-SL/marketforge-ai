@@ -164,3 +164,51 @@ def test_action_plan_steps_keep_their_numbers() -> None:
         "30 days of Docker",
         "Apply",
     ]
+
+
+def test_similarity_score_is_not_described_as_a_share_of_jobs(
+    client: TestClient, prompts: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(main, "_compute_market_match", lambda *_a: (10.4, {}, 300))
+    client.post(URL, json=PROFILE)
+    [prompt] = prompts
+    assert "Market match: 10 out of 100" in prompt
+    assert "10%" not in prompt
+    assert "not a share of jobs" in prompt
+
+
+def test_advice_without_the_model_gives_the_score_out_of_100(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fail(_prompt: str, **_kwargs: Any) -> str:
+        raise RuntimeError
+
+    monkeypatch.setattr(main, "_compute_market_match", lambda *_a: (10.4, {}, 300))
+    monkeypatch.setattr("marketforge.llm.interactive.ask", fail)
+    narrative = client.post(URL, json=PROFILE).json()["narrative_summary"]
+    assert "10 out of 100" in narrative
+    assert "%" not in narrative
+
+
+@pytest.mark.parametrize("match_pct", [None, 10.4])
+async def test_cv_report_describes_the_score_honestly(
+    prompts: list[str], match_pct: float | None
+) -> None:
+    async def report(gaps: list[str]) -> str:
+        _, narrative = await main._generate_cv_gap_plan(
+            ats_score=70,
+            skills_found=["Python"],
+            ml_short_term=gaps,
+            ml_mid_term=[],
+            ml_long_term=[],
+            target_role="ml_engineer",
+            match_pct=match_pct,
+        )
+        return narrative
+
+    expected = "not enough data" if match_pct is None else "10 out of 100"
+    await report(["Docker"])
+    assert f"Market match: {expected}" in prompts[0]
+    without_model = await report([])
+    assert "%" not in without_model
+    assert ("10 out of 100" in without_model) is (match_pct is not None)
