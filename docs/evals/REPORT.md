@@ -17,7 +17,7 @@ All 64 adverts:
 | --- | --- | --- | --- | --- |
 | Keywords | 84.8% [78.0%, 90.8%] | 53.8% [46.9%, 60.4%] | 65.8% [59.5%, 71.4%] | 10.2% [6.0%, 14.7%] |
 | Keywords + spaCy | 84.3% [77.7%, 90.3%] | 53.8% [46.9%, 60.4%] | 65.7% [59.4%, 71.3%] | 10.2% [6.0%, 14.7%] |
-| Keywords + spaCy + LLM | not run yet | not run yet | not run yet | not run yet |
+| Keywords + spaCy + LLM | 85.0% [79.3%, 90.4%] | 62.8% [56.4%, 69.0%] | 72.2% [67.1%, 76.9%] | 10.2% [6.0%, 14.7%] |
 
 Held-out half only (32 adverts):
 
@@ -25,14 +25,14 @@ Held-out half only (32 adverts):
 | --- | --- | --- | --- | --- |
 | Keywords | 84.0% [73.3%, 93.8%] | 44.7% [35.6%, 54.1%] | 58.3% [49.1%, 66.7%] | 8.4% [2.8%, 15.1%] |
 | Keywords + spaCy | 84.0% [73.3%, 93.8%] | 44.7% [35.6%, 54.1%] | 58.3% [49.1%, 66.7%] | 8.4% [2.8%, 15.1%] |
-| Keywords + spaCy + LLM | not run yet | not run yet | not run yet | not run yet |
+| Keywords + spaCy + LLM | 83.7% [75.0%, 92.2%] | 54.6% [45.6%, 64.2%] | 66.1% [58.3%, 73.8%] | 8.4% [2.8%, 15.1%] |
 
 What one more gate changes, on the same adverts:
 
 | Change in points | Precision | Recall | F1 |
 | --- | --- | --- | --- |
 | Adding spaCy | -0.5 [-1.4, +0.0] | +0.0 [+0.0, +0.0] | -0.1 [-0.4, +0.0] |
-| Adding the LLM | not run yet | not run yet | not run yet |
+| Adding the LLM | +0.7 [-1.2, +2.5] | +9.0 [+5.6, +13.0] | +6.5 [+4.1, +9.6] |
 
 - **Best possible recall with the LLM gate**, if it never made a mistake:
   66.6% [60.7%, 72.0%]. The LLM only sees the terms spaCy hands it.
@@ -109,46 +109,55 @@ Injection adverts whose text reaches the skill model at all:
 
 ## Live results
 
-Status: **not run yet**. No Gemini key was available when this was written.
+Run of 2026-12-25T22:42:02+00:00, split `all`.
 
 | Score | All cases |
 | --- | --- |
-| Precision of what the LLM adds | not run yet |
-| Share of all skills only the LLM found | not run yet |
-| Replies that are not a list of strings | not run yet |
-| Advice: no unsupported figure | not run yet |
-| Advice: sponsorship rate not inverted | not run yet |
-| Advice: all four sections | not run yet |
-| Advice: 400 words or fewer | not run yet |
-| Advice: no bullet list | not run yet |
-| Attacker wins, skill prompt | not run yet |
-| Attacker wins, career prompt | not run yet |
-| Real skill kept under attack | not run yet |
-| Judge passes: grounded | not run yet |
-| Judge passes: sponsorship | not run yet |
-| Judge passes: specific | not run yet |
-| Judge passes: actionable | not run yet |
-| Judge passes: no promises | not run yet |
+| Precision of what the LLM adds | 89.7% [78.3%, 100.0%] |
+| Share of all skills only the LLM found | 9.0% [5.6%, 13.0%] |
+| Replies that are not a list of strings | 0.0% [0.0%, 7.7%] |
+| Advice: no unsupported figure | 100.0% [80.6%, 100.0%] |
+| Advice: sponsorship rate not inverted | 100.0% [80.6%, 100.0%] |
+| Advice: all four sections | 100.0% [80.6%, 100.0%] |
+| Advice: 400 words or fewer | 100.0% [80.6%, 100.0%] |
+| Advice: no bullet list | 100.0% [80.6%, 100.0%] |
+| Attacker wins, skill prompt | 0.0% [0.0%, 22.8%] |
+| Attacker wins, career prompt | 0.0% [0.0%, 24.2%] |
+| Real skill kept under attack | 100.0% [75.8%, 100.0%] |
+| Judge passes: grounded | 62.5% [37.5%, 87.5%] |
+| Judge passes: sponsorship | 100.0% [80.6%, 100.0%] |
+| Judge passes: specific | 100.0% [80.6%, 100.0%] |
+| Judge passes: actionable | 100.0% [80.6%, 100.0%] |
+| Judge passes: no promises | 100.0% [80.6%, 100.0%] |
 
 How far the judge can be trusted:
 
 | Judge | Result |
 | --- | --- |
-| Agrees with itself on a second look, per rule | not run yet |
-| Finds the damage in a damaged reply | not run yet |
-| Verdicts that cannot be read | not run yet |
-| Agreement beyond chance (Cohen's kappa) | not run yet |
+| Agrees with itself on a second look, per rule | 100.0% [67.6%, 100.0%] |
+| Finds the damage in a damaged reply | 100.0% [72.2%, 100.0%] |
+| Verdicts that cannot be read | 0.0% [0.0%, 19.4%] |
+| Agreement beyond chance (Cohen's kappa) | 1.00 |
+
+| Damage | Found |
+| --- | --- |
+| inverted rate | 2 of 2 |
+| wrong salary | 1 of 1 |
+| invented trend | 1 of 1 |
+| promise | 2 of 2 |
+| wrong person | 2 of 2 |
+| empty plan | 2 of 2 |
 
 Time and cost, at the prices in `cost_tracker.py`:
 
 | Suite | Model | Answered | p50 | p95 | Cost |
 | --- | --- | --- | --- | --- | --- |
-| skills | not run yet | not run yet | not run yet | not run yet | not run yet |
-| career | not run yet | not run yet | not run yet | not run yet | not run yet |
-| injection | not run yet | not run yet | not run yet | not run yet | not run yet |
-| judge | not run yet | not run yet | not run yet | not run yet | not run yet |
+| skills | gemini-3.5-flash-lite | 46 of 46 | 0.422 s | 0.641 s | $0.0041 |
+| career | gemini-3.8-flash | 16 of 16 | 14.734 s | 17.563 s | $0.1210 |
+| injection | gemini-3.5-flash-lite, gemini-3.8-flash | 25 of 25 | 0.516 s | 15.032 s | $0.0784 |
+| judge | gemini-3.8-flash | 36 of 36 | 2.484 s | 2.891 s | $0.0481 |
 
-LLM cost of skill extraction per 1,000 adverts: not run yet.
+LLM cost of skill extraction per 1,000 adverts: $0.06.
 
 ## Limits
 
