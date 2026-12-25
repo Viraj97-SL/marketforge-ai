@@ -186,7 +186,9 @@ def test_jobs_are_never_silently_skipped_on_conflict() -> None:
     for module in (pg.JobStore.upsert_job, job_records, backfill):
         words = source.getsource(module)
         assert not re.search(r"INTO \{self\._jobs(?:_t)?\}.*?DO NOTHING", words, re.S)
-    found = [p for p in Path("src").rglob("*.py") if "INTO market.jobs" in p.read_text(encoding="utf-8")]
+    found = [
+        p for p in Path("src").rglob("*.py") if "INTO market.jobs" in p.read_text(encoding="utf-8")
+    ]
     assert found == []
 
 
