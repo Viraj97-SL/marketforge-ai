@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import Engine, text
 
 from marketforge.agents.market_analysis import lead_agent as analysis
+from marketforge.memory import backfill
 from tests.test_memory import published_scenario as scenario
 
 Db = tuple[Engine, str]
@@ -27,6 +28,27 @@ def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
 
 def test_everything_published_is_the_same_as_before(week: Db) -> None:
     before = json.loads(scenario.GOLDEN.read_text())
+    scenario.analyse()
+    assert scenario.published(*week) == before
+
+
+def test_the_backfill_and_its_undo_publish_the_same_too(week: Db) -> None:
+    engine, prefix = week
+    with engine.begin() as conn:  # as if the last release had stored everything
+        for table in ("job_sources", "job_weeks"):
+            conn.execute(text(f"DELETE FROM {prefix}{table}"))
+        conn.execute(
+            text(
+                f"UPDATE {prefix}jobs SET first_seen_at = NULL, first_seen_basis = NULL,"
+                " salary_basis = NULL"
+            )
+        )
+    before = json.loads(scenario.GOLDEN.read_text())
+    assert backfill.run(engine, "b").changes["jobs: filled in"] == len(before["jobs"])
+    scenario.analyse()
+    assert scenario.published(*week) == before
+    undone, kept = backfill.Writer(engine).undo("b")
+    assert (undone > 0, kept) == (True, 0)
     scenario.analyse()
     assert scenario.published(*week) == before
 
