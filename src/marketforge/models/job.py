@@ -32,6 +32,7 @@ RoleCategory = Literal[
 
 ExperienceLevel = Literal["junior", "mid", "senior", "lead", "principal", "unknown"]
 WorkModel       = Literal["remote", "hybrid", "onsite", "unknown"]
+FoundBy         = Literal["feed", "page_data", "ai_recipe"]
 CompanyStage    = Literal[
     "seed", "series_a", "series_b", "series_c", "series_d_plus",
     "growth", "enterprise", "nonprofit", "government",
@@ -85,6 +86,9 @@ class RawJob(BaseModel):
 
     # ── Provenance ────────────────────────────────────────────────────────────
     posted_date: date    | None = None
+    # feed: the source's own API. page_data: read from a web page by our code.
+    # ai_recipe: read with an extraction recipe. None: found through a search engine.
+    found_by:    FoundBy | None = None
     scraped_at:  datetime        = Field(default_factory=datetime.utcnow)
 
     @field_validator("url")

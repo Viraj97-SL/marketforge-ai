@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool, StaticPool
 
 from marketforge.config.settings import settings
+from marketforge.memory.columns import add_missing_column
 
 logger = structlog.get_logger(__name__)
 
@@ -136,7 +137,21 @@ CREATE TABLE IF NOT EXISTS market.jobs (
     employee_count_band TEXT,
     sponsorship_signals JSONB DEFAULT '[]',
     flexible_hours      BOOLEAN,
-    salary_midpoint     REAL
+    salary_midpoint     REAL,
+    found_by            TEXT  -- feed / page_data / ai_recipe, or NULL when unknown
+);
+
+-- Company job boards to read, first filled from connectors/ats/companies.py
+CREATE TABLE IF NOT EXISTS market.company_boards (
+    platform        TEXT NOT NULL,
+    name            TEXT NOT NULL,
+    company         TEXT NOT NULL,
+    is_startup      BOOLEAN NOT NULL DEFAULT TRUE,
+    status          TEXT NOT NULL DEFAULT 'active',  -- active / paused / pending / lost
+    evidence        TEXT,
+    last_checked_at TIMESTAMPTZ,
+    added_at        TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY (platform, name)
 );
 
 -- Extracted skills (many-to-many with jobs)
@@ -576,6 +591,8 @@ def init_database() -> None:
                 pass
         conn.commit()
 
+    add_missing_column(engine, "jobs", "found_by", "TEXT")
+
     logger.info("database.init.complete", dialect=engine.dialect.name)
 
 
@@ -763,7 +780,7 @@ class JobStore:
                      offers_sponsorship, citizens_only, degree_required,
                      equity_offered, flexible_hours,
                      is_uk_headquartered, employee_count_band, sponsorship_signals,
-                     url, source, posted_date, scraped_at)
+                     url, source, posted_date, found_by, scraped_at)
                 VALUES
                     (:job_id, :dedup_hash, :run_id, :title, :description, :company, :location,
                      :salary_min, :salary_max, :salary_currency, :salary_midpoint,
@@ -772,11 +789,12 @@ class JobStore:
                      :offers_sponsorship, :citizens_only, :degree_required,
                      :equity_offered, :flexible_hours,
                      :is_uk_headquartered, :employee_count_band, :sponsorship_signals,
-                     :url, :source, :posted_date, :scraped_at)
+                     :url, :source, :posted_date, :found_by, :scraped_at)
                 ON CONFLICT(job_id) DO UPDATE SET
                     scraped_at = EXCLUDED.scraped_at,
                     run_id     = EXCLUDED.run_id,
-                    dedup_hash = EXCLUDED.dedup_hash
+                    dedup_hash = EXCLUDED.dedup_hash,
+                    found_by   = COALESCE({self._jobs_t}.found_by, EXCLUDED.found_by)
             """), {
                 "job_id":               j.job_id,
                 "dedup_hash":           j.dedup_hash,
@@ -806,6 +824,7 @@ class JobStore:
                 "url":                  j.url or None,
                 "source":               j.source,
                 "posted_date":          j.posted_date.isoformat() if j.posted_date else None,
+                "found_by":             j.found_by,
                 "scraped_at":           j.scraped_at.isoformat() if j.scraped_at else now,
             })
             conn.commit()

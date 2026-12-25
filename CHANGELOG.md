@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
+- Recruitee, Teamtailor, Personio and SmartRecruiters job boards, with Wise, Version 1, Experian and Ubisoft on SmartRecruiters. (SPEC-003)
+- `market.company_boards` table. It is filled from the list in the code, and a board can be added or paused there without a release. (SPEC-003)
+- `market.jobs.found_by`: how each new job was found (`feed`, `page_data` or `ai_recipe`). Jobs stored earlier stay empty. (SPEC-003)
 - Daily spending limit for AI calls made by the API (`API_LLM_DAILY_BUDGET_USD`, default $1) and a time limit per call (`API_LLM_DEADLINE_S`, default 30 seconds). When either is reached, visitors get the standard advice. (SPEC-005)
 - One outcome per job source and run (`ok`, `empty`, `partial`, `blocked`, `failed`, `off`) with a reason, and an alert row when a source falls sharply. (SPEC-001)
 - 44 more company boards; all 61 in the list were checked against the live APIs on 2026-12-24. (SPEC-001)
@@ -23,6 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
+- Places such as "New South Wales" and "New England" are no longer taken for the UK. (SPEC-003)
 - One slow AI call or CV upload no longer holds up other requests. (SPEC-005)
 - 90-day plan steps that begin with a number keep it. (SPEC-005)
 - Career summaries no longer quote a match score when there are no postings to compare. (SPEC-005)
@@ -40,5 +45,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused `google-generativeai` package. (SPEC-001)
 
 ### Security
+- XML job feeds that declare a DTD are refused, so they cannot read local files or expand entities. (SPEC-003)
 - Job links that are not `http` or `https` are dropped before storage. (SPEC-001)
 - Adzuna errors are logged by type only, because their text can include the API key. (SPEC-001)

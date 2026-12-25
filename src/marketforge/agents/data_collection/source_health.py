@@ -65,22 +65,36 @@ def _record(fetch: Fetch) -> None:
         log.append(fetch)
 
 
+def is_blocked(code: int) -> bool:
+    """True when the site refuses us or asks us to slow down."""
+    return code in _BLOCKED_CODES
+
+
 def record_status(code: int, label: str) -> None:
     """Record an HTTP response. `label` must not contain keys or full URLs."""
     if code < 400:
         _record(Fetch("ok"))
     else:
-        _record(Fetch("blocked" if code in _BLOCKED_CODES else "failed", f"{label} HTTP {code}"))
+        _record(Fetch("blocked" if is_blocked(code) else "failed", f"{label} HTTP {code}"))
 
 
 def record_blocked(detail: str) -> None:
     _record(Fetch("blocked", detail))
 
 
+def record_problem(detail: str) -> None:
+    """Record an answer that arrived but is incomplete or proves nothing."""
+    _record(Fetch("failed", detail))
+
+
 def record_error(exc: Exception, label: str) -> None:
     """Record an exception by type only: its text can hold a URL with an API key."""
     if isinstance(exc, httpx.HTTPStatusError):
-        record_status(exc.response.status_code, label)
+        code = exc.response.status_code
+        if code < 400:  # a redirect we did not follow: the feed has moved
+            _record(Fetch("failed", f"{label} HTTP {code}"))
+        else:
+            record_status(code, label)
     else:
         _record(Fetch("failed", f"{label} {type(exc).__name__}"))
 

@@ -121,7 +121,7 @@ class ReedConnector(JobSourceConnector):
             salary_max=r.get("maximumSalary"),
             description=desc[:10_000],
             url=r.get("jobUrl", ""),
-            source="reed",
+            source="reed", found_by="feed",
             posted_date=posted,
             work_model=wm,  # type: ignore[arg-type]
         )

@@ -1,10 +1,11 @@
 """
 Company boards checked against the live APIs.
 
-Every entry returned HTTP 200 on 2026-12-24, except those marked 2026-12-25,
-which did so on that date. Do not add a name without checking it: 28 of the 49
-names in the previous list had never existed on the platform they were listed
-under, and nothing reported it.
+Every entry returned HTTP 200 on its `checked_on` date: 2026-12-24 for most, and
+2026-12-25 for the boards added by SPEC-003. This list is the first content of
+market.company_boards, which decides what is read. Do not add a name without
+checking it: 28 of the 49 names in the previous list had never existed on the
+platform they were listed under, and nothing reported it.
 
 No public board on these platforms was found for: Google DeepMind, Darktrace,
 Conjecture, Featurespace. Exscientia is now part of Recursion.
@@ -14,24 +15,40 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
-from typing import Literal
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal, get_args
 
-Platform = Literal["greenhouse", "lever", "ashby", "workable"]
+Platform = Literal[
+    "greenhouse",
+    "lever",
+    "ashby",
+    "workable",
+    "recruitee",
+    "teamtailor",
+    "personio",
+    "smartrecruiters",
+]
 _BOARD_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_-]|\.(?!\.)){0,63}")
+_DOMAIN = re.compile(r"(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}")
+_FIRST_CHECK, _SPEC_003_CHECK = date(2026, 12, 24), date(2026, 12, 25)
 
 
 @dataclass(frozen=True)
 class Board:
-    """One company's public job board."""
+    """One company's public job board. On Teamtailor the name can be its own domain."""
 
     platform: Platform
     name: str
     company: str
     is_startup: bool = True
+    checked_on: date = field(default=_FIRST_CHECK, compare=False)
 
     def __post_init__(self) -> None:
-        if not _BOARD_NAME.fullmatch(self.name):
+        if self.platform not in get_args(Platform):
+            raise ValueError(f"unknown job system: {self.platform!r}")
+        own_domain = self.platform == "teamtailor" and "." in self.name
+        if not (_DOMAIN if own_domain else _BOARD_NAME).fullmatch(self.name):
             raise ValueError(f"unsafe board name: {self.name!r}")
 
     @property
@@ -52,7 +69,11 @@ def _ash(name: str, company: str, is_startup: bool = True) -> Board:
 
 
 def _wk(name: str, company: str, is_startup: bool = True) -> Board:
-    return Board("workable", name, company, is_startup)
+    return Board("workable", name, company, is_startup, _SPEC_003_CHECK)
+
+
+def _sr(name: str, company: str, is_startup: bool = True) -> Board:
+    return Board("smartrecruiters", name, company, is_startup, _SPEC_003_CHECK)
 
 
 BOARDS: tuple[Board, ...] = (
@@ -86,7 +107,8 @@ BOARDS: tuple[Board, ...] = (
     _lv("zopa", "Zopa", False),
     # Ashby
     _ash("causaly", "Causaly"),
-    _ash("cleo-2", "Cleo"),  # 2026-12-25, leadership roles; the rest are on Greenhouse
+    # Leadership roles; the rest are on Greenhouse.
+    Board("ashby", "cleo-2", "Cleo", checked_on=_SPEC_003_CHECK),
     _ash("cohere", "Cohere"),
     _ash("cuspai", "CuspAI"),
     _ash("deliveroo", "Deliveroo", False),
@@ -122,7 +144,12 @@ BOARDS: tuple[Board, ...] = (
     _ash("v7labs.com", "V7 Labs"),
     _ash("wayve", "Wayve"),
     # Workable
-    _wk("luminance-1", "Luminance"),  # 2026-12-25
+    _wk("luminance-1", "Luminance"),
+    # SmartRecruiters
+    _sr("Experian", "Experian", False),
+    _sr("Ubisoft2", "Ubisoft", False),
+    _sr("Version1", "Version 1", False),
+    _sr("Wise", "Wise", False),
 )
 
 _LEGAL_SUFFIXES = frozenset({"ltd", "limited", "plc", "inc", "llc"})

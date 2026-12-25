@@ -57,7 +57,8 @@ def _absolute_url(page_url: str, link: str) -> str | None:
     return url if url.lower().startswith(("http://", "https://")) else None
 
 
-def _json_ld_places(posting: dict[str, Any]) -> Iterator[Place]:
+def json_ld_places(posting: dict[str, Any]) -> Iterator[Place]:
+    """The places named in a schema.org JobPosting."""
     for location in _as_list(posting.get("jobLocation")):
         address = location.get("address") if isinstance(location, dict) else location
         if isinstance(address, dict):
@@ -85,7 +86,7 @@ def _json_ld_jobs(
             continue
         for posting in postings:
             title = str(posting.get("title") or "").strip()
-            location = uk_location(_json_ld_places(posting))
+            location = uk_location(json_ld_places(posting))
             if location is None or not is_ai_ml_title(title):
                 continue
             url = _absolute_url(page_url, str(posting.get("url") or page_url)) or page_url
@@ -116,7 +117,7 @@ def _link_jobs(
     jobs: dict[str, RawJob] = {}
     for link in soup.find_all("a", href=True):
         title = next(link.stripped_strings, "")
-        url = _absolute_url(page_url, link["href"])
+        url = _absolute_url(page_url, str(link["href"]))
         if url is None or url in jobs or not 5 <= len(title) <= 100:
             continue
         card = _card_text(link)
@@ -146,7 +147,13 @@ def parse_career_page(
 ) -> tuple[list[RawJob], str]:
     """Return (jobs, strategy), where strategy is "json_ld", "dom_links" or ""."""
     soup = BeautifulSoup(markup, "html.parser")
-    base = {"company": company, "source": source, "is_startup": True, "company_stage": stage}
+    base = {
+        "company": company,
+        "source": source,
+        "is_startup": True,
+        "company_stage": stage,
+        "found_by": "page_data",
+    }
     if jobs := _json_ld_jobs(soup, page_url, base, id_prefix):
         return jobs, "json_ld"
     if jobs := _link_jobs(soup, page_url, base, id_prefix):

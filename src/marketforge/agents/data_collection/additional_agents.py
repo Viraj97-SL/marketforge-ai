@@ -20,11 +20,13 @@ import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.board_fetch import fetch_board
 from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
-from marketforge.connectors.ats import BOARDS, Board, board_url, has_board, parse_board
+from marketforge.connectors.ats import BOARDS, Board, has_board
 from marketforge.connectors.career_page import parse_career_page
 from marketforge.connectors.ids import stable_job_id
+from marketforge.memory.company_boards import active_boards
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
@@ -154,9 +156,9 @@ class WellfoundDeepScoutAgent(DeepAgent):
 
 class ATSDirectDeepAgent(DeepAgent):
     """
-    Reads company job boards on Greenhouse, Lever, Ashby and Workable.
+    Reads company job boards on the systems in connectors/ats.
 
-    plan():    Takes the verified list in connectors/ats/companies.py.
+    plan():    Takes the active boards in market.company_boards.
     execute(): Fetches every board, at most 6 at once. A board that fails is
                recorded by name and does not affect the others.
     reflect(): Keeps a moving average of jobs per board.
@@ -166,7 +168,7 @@ class ATSDirectDeepAgent(DeepAgent):
     department = "data_collection"
 
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        return {"boards": BOARDS, "adaptive": state.get("adaptive_params", {})}
+        return {"boards": active_boards(BOARDS), "adaptive": state.get("adaptive_params", {})}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         boards: tuple[Board, ...] = plan["boards"]
@@ -178,27 +180,13 @@ class ATSDirectDeepAgent(DeepAgent):
 
             async def fetch(board: Board) -> list[RawJob] | None:
                 async with limit:
-                    return await self._fetch_board(client, board)
+                    return await fetch_board(client, board)
 
             results = await asyncio.gather(*[fetch(board) for board in boards])
 
         jobs = [job for found in results if found for job in found]
         yield_map = {b.key: len(found) for b, found in zip(boards, results) if found is not None}
         return {"jobs": jobs, "yield_map": yield_map}
-
-    @staticmethod
-    async def _fetch_board(client: httpx.AsyncClient, board: Board) -> list[RawJob] | None:
-        """UK AI/ML jobs on one board, or None when it could not be read."""
-        try:
-            resp = await client.get(board_url(board))
-            resp.raise_for_status()
-            jobs = parse_board(board, resp.json())
-        except (httpx.HTTPError, ValueError, RecursionError) as exc:
-            record_error(exc, board.key)
-            logger.warning("ats.board_failed", board=board.key, error=type(exc).__name__)
-            return None
-        record_status(resp.status_code, board.key)
-        return jobs
 
     async def reflect(
         self, plan: dict[str, Any], result: dict[str, Any], state: dict[str, Any]
@@ -271,7 +259,8 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
         for co in self._SEED_COMPANIES:
             if co["company"].lower() not in seen:
                 combined.append(co)
-        combined = [c for c in combined if not has_board(c["company"], BOARDS)]
+        boards = active_boards(BOARDS)
+        combined = [c for c in combined if not has_board(c["company"], boards)]
 
         # Sort: companies with recent yield first
         last_yields = adaptive.get("company_yields", {})

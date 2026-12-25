@@ -21,7 +21,7 @@ from marketforge.memory import postgres as pg
 from marketforge.models.job import RawJob
 
 OLD = "2026-01-01T00:00:00"
-TABLES = ("job_skills", "jobs", "seen_jobs", "agent_state", "alert_log")
+TABLES = ("job_skills", "jobs", "seen_jobs", "agent_state", "alert_log", "company_boards")
 
 
 def job(job_id: str = "sb_new", title: str = "Machine Learning Engineer") -> RawJob:
