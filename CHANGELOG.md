@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
 - Daily spending limit for AI calls made by the API (`API_LLM_DAILY_BUDGET_USD`, default $1) and a time limit per call (`API_LLM_DEADLINE_S`, default 30 seconds). When either is reached, visitors get the standard advice. (SPEC-005)
 - One outcome per job source and run (`ok`, `empty`, `partial`, `blocked`, `failed`, `off`) with a reason, and an alert row when a source falls sharply. (SPEC-001)
 - 44 more company boards; all 61 in the list were checked against the live APIs on 2026-12-24. (SPEC-001)
@@ -12,6 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Model check in `docs/evals/`. (SPEC-001)
 
 ### Changed
+- A company whose job board we read is no longer crawled as well. The crawl list goes from 35 pages to 4: 29 companies have a board, and the pages of Conjecture and Humanloop are gone. (SPEC-003)
 - `POST /career/analyse` accepts only `junior`, `mid`, `senior` or `lead` as `experience_level`, and skills of up to 100 characters. Request bodies are limited to 64 KB, or 6 MB for CV uploads. (SPEC-005)
 - API summaries use low thinking and have an output limit. (SPEC-005)
 - Gemini models: `gemini-3.5-flash-lite` for fast work and `gemini-3.8-flash` for deep work. All clients come from one factory with cost tracking. (SPEC-001)

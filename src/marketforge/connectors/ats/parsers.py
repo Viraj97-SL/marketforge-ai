@@ -1,10 +1,11 @@
 """
-Turn Greenhouse, Lever and Ashby responses into RawJob.
+Turn Greenhouse, Lever, Ashby and Workable responses into RawJob.
 
 Endpoints are the documented public ones:
   Greenhouse  GET boards-api.greenhouse.io/v1/boards/{name}/jobs?content=true
   Lever       GET api.lever.co/v0/postings/{name}?mode=json
   Ashby       GET api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true
+  Workable    GET apply.workable.com/api/v1/widget/accounts/{name}?details=true
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ _URLS = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{name}/jobs?content=true",
     "lever": "https://api.lever.co/v0/postings/{name}?mode=json",
     "ashby": "https://api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true",
+    "workable": "https://apply.workable.com/api/v1/widget/accounts/{name}?details=true",
 }
 _WORK_MODELS = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
 _MIN_SALARY, _MAX_SALARY = 15_000, 500_000
@@ -216,10 +218,45 @@ def _parse_ashby(job: dict[str, Any], board: Board) -> RawJob | None:
     )
 
 
+def _workable_places(job: dict[str, Any]) -> list[Place]:
+    """
+    Offices the advert shows, main one first.
+
+    The city and country are separate fields. An office marked hidden is not
+    on the public advert, so it cannot make the job a UK one. "state" is not
+    used: the country already decides, and it can read "New South Wales".
+    """
+    remote = "Remote" if job.get("telecommuting") is True else ""
+    shown = [o for o in job.get("locations") or [] if not o.get("hidden")]
+    return [
+        Place(o.get("city") or remote, o.get("country") or o.get("countryCode"))
+        for o in [job, *shown]
+    ]
+
+
+def _parse_workable(job: dict[str, Any], board: Board) -> RawJob | None:
+    title = job["title"].strip()
+    location = uk_location(_workable_places(job))
+    if location is None or not is_ai_ml_title(title):
+        return None
+    return _build(
+        board,
+        job_id=f"wk_{job['shortcode']}",
+        title=title,
+        location=location,
+        description=_plain(job.get("description") or ""),
+        url=job["url"],
+        work_model="remote" if job.get("telecommuting") is True else "unknown",
+        posted=_iso_date(job.get("published_on")),
+        pay=Pay(),  # the feed has no pay field
+    )
+
+
 _PARSERS: dict[str, Callable[[dict[str, Any], Board], RawJob | None]] = {
     "greenhouse": _parse_greenhouse,
     "lever": _parse_lever,
     "ashby": _parse_ashby,
+    "workable": _parse_workable,
 }
 
 

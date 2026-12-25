@@ -1,21 +1,23 @@
 """
-Company boards checked against the live APIs on 2026-12-24.
+Company boards checked against the live APIs.
 
-Every entry returned HTTP 200 on that date. Do not add a name without checking
-it: 28 of the 49 names in the previous list had never existed on the platform
-they were listed under, and nothing reported it.
+Every entry returned HTTP 200 on 2026-12-24, except those marked 2026-12-25,
+which did so on that date. Do not add a name without checking it: 28 of the 49
+names in the previous list had never existed on the platform they were listed
+under, and nothing reported it.
 
 No public board on these platforms was found for: Google DeepMind, Darktrace,
-Luminance, Conjecture, Featurespace, Exscientia (now part of Recursion).
+Conjecture, Featurespace. Exscientia is now part of Recursion.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
-Platform = Literal["greenhouse", "lever", "ashby"]
+Platform = Literal["greenhouse", "lever", "ashby", "workable"]
 _BOARD_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_-]|\.(?!\.)){0,63}")
 
 
@@ -49,6 +51,10 @@ def _ash(name: str, company: str, is_startup: bool = True) -> Board:
     return Board("ashby", name, company, is_startup)
 
 
+def _wk(name: str, company: str, is_startup: bool = True) -> Board:
+    return Board("workable", name, company, is_startup)
+
+
 BOARDS: tuple[Board, ...] = (
     # Greenhouse
     _gh("anthropic", "Anthropic"),
@@ -80,6 +86,7 @@ BOARDS: tuple[Board, ...] = (
     _lv("zopa", "Zopa", False),
     # Ashby
     _ash("causaly", "Causaly"),
+    _ash("cleo-2", "Cleo"),  # 2026-12-25, leadership roles; the rest are on Greenhouse
     _ash("cohere", "Cohere"),
     _ash("cuspai", "CuspAI"),
     _ash("deliveroo", "Deliveroo", False),
@@ -114,4 +121,30 @@ BOARDS: tuple[Board, ...] = (
     _ash("tractable", "Tractable"),
     _ash("v7labs.com", "V7 Labs"),
     _ash("wayve", "Wayve"),
+    # Workable
+    _wk("luminance-1", "Luminance"),  # 2026-12-25
 )
+
+_LEGAL_SUFFIXES = frozenset({"ltd", "limited", "plc", "inc", "llc"})
+# Other names for companies listed above. Written out one by one, because
+# dropping "AI" from every name would turn "Scale AI" into any company "Scale".
+_OTHER_NAMES = {
+    "exscientia": "recursion",
+    "facultyai": "faculty",
+    "poolsideai": "poolside",
+    "rekaai": "reka",
+}
+
+
+def company_key(name: str) -> str:
+    """A company name reduced for comparison: "Poly AI Ltd" and "PolyAI" match."""
+    words = re.findall(r"\w+", name.casefold())
+    while words and words[-1] in _LEGAL_SUFFIXES:
+        words.pop()
+    key = "".join(words)
+    return _OTHER_NAMES.get(key, key)
+
+
+def has_board(company: str, boards: Iterable[Board] = BOARDS) -> bool:
+    """True when one of these boards belongs to the company, whatever its spelling."""
+    return company_key(company) in {company_key(b.company) for b in boards}

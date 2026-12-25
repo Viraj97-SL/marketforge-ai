@@ -22,7 +22,7 @@ import structlog
 from marketforge.agents.base import DeepAgent
 from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
-from marketforge.connectors.ats import BOARDS, Board, board_url, parse_board
+from marketforge.connectors.ats import BOARDS, Board, board_url, has_board, parse_board
 from marketforge.connectors.career_page import parse_career_page
 from marketforge.connectors.ids import stable_job_id
 from marketforge.models.job import RawJob
@@ -154,7 +154,7 @@ class WellfoundDeepScoutAgent(DeepAgent):
 
 class ATSDirectDeepAgent(DeepAgent):
     """
-    Reads company job boards on Greenhouse, Lever and Ashby.
+    Reads company job boards on Greenhouse, Lever, Ashby and Workable.
 
     plan():    Takes the verified list in connectors/ats/companies.py.
     execute(): Fetches every board, at most 6 at once. A board that fails is
@@ -224,7 +224,8 @@ class ATSDirectDeepAgent(DeepAgent):
 
 class CareerPagesDeepCrawlerAgent(DeepAgent):
     """
-    Crawls 150+ company career pages using an adaptive multi-strategy parser.
+    Crawls the career pages of companies without a job board we read, using an
+    adaptive multi-strategy parser.
 
     plan():    Reads adaptive_params["parse_strategy_log"] — a per-company
                dict remembering which parse strategy succeeded last time
@@ -247,48 +248,15 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
     agent_id   = "career_pages_crawler_v1"
     department = "data_collection"
 
-    # Static seed list of UK AI/ML startups — always crawled even on first run
-    # when the DB watchlist is empty.  FundingNewsAgent adds more over time.
+    # UK AI companies with no job board we can read. Always crawled, even when the
+    # DB watchlist is empty. A company in connectors/ats/companies.py must not be
+    # here: its jobs would be collected twice (SPEC-003 FR-2). On 2026-12-25 the
+    # pages of Conjecture and Humanloop answered 404, so they were removed.
     _SEED_COMPANIES: list[dict] = [
-        # ── Series C+ / unicorns ──────────────────────────────────────────────
-        {"company": "Wayve",           "careers_url": "https://wayve.ai/careers",                    "stage": "series_c"},
-        {"company": "Synthesia",       "careers_url": "https://www.synthesia.io/careers",             "stage": "series_d_plus"},
-        {"company": "Tractable",       "careers_url": "https://tractable.ai/careers",                "stage": "series_d_plus"},
-        {"company": "PolyAI",          "careers_url": "https://poly.ai/careers",                     "stage": "series_c"},
-        {"company": "Quantexa",        "careers_url": "https://www.quantexa.com/careers",             "stage": "series_d_plus"},
-        {"company": "ElevenLabs",      "careers_url": "https://elevenlabs.io/careers",               "stage": "series_c"},
         {"company": "Darktrace",       "careers_url": "https://www.darktrace.com/careers",            "stage": "public"},
-        {"company": "Graphcore",       "careers_url": "https://www.graphcore.ai/careers",             "stage": "series_e"},
-        {"company": "Exscientia",      "careers_url": "https://www.exscientia.ai/careers",            "stage": "public"},
-        {"company": "Thought Machine", "careers_url": "https://thoughtmachine.net/careers",           "stage": "series_d_plus"},
-        {"company": "Cohere",          "careers_url": "https://cohere.com/careers",                  "stage": "series_c"},
-        # ── Series B ──────────────────────────────────────────────────────────
-        {"company": "incident.io",     "careers_url": "https://incident.io/careers",                 "stage": "series_b"},
-        {"company": "V7 Labs",         "careers_url": "https://www.v7labs.com/careers",              "stage": "series_b"},
-        {"company": "PhysicsX",        "careers_url": "https://www.physicsx.ai/careers",             "stage": "series_b"},
         {"company": "Featurespace",    "careers_url": "https://www.featurespace.com/careers",        "stage": "series_d_plus"},
-        {"company": "Speechmatics",    "careers_url": "https://www.speechmatics.com/company/careers","stage": "series_b"},
-        {"company": "Luminance",       "careers_url": "https://www.luminance.com/careers",           "stage": "series_b"},
-        {"company": "Oxa",             "careers_url": "https://oxa.tech/careers",                    "stage": "series_b"},
-        {"company": "Healx",           "careers_url": "https://healx.io/about/careers",              "stage": "series_b"},
         {"company": "BenevolentAI",    "careers_url": "https://benevolent.ai/careers",               "stage": "series_c"},
-        {"company": "Reka AI",         "careers_url": "https://reka.ai/careers",                     "stage": "series_b"},
         {"company": "Monolith AI",     "careers_url": "https://www.monolith.ai/careers",             "stage": "series_b"},
-        {"company": "Signal AI",       "careers_url": "https://www.signal-ai.com/careers",           "stage": "series_c"},
-        {"company": "Mind Foundry",    "careers_url": "https://mindfoundry.ai/careers",              "stage": "series_b"},
-        {"company": "Seldon",          "careers_url": "https://www.seldon.io/careers",               "stage": "series_b"},
-        {"company": "Stability AI",    "careers_url": "https://stability.ai/careers",                "stage": "series_c"},
-        # ── Series A / seed ───────────────────────────────────────────────────
-        {"company": "Poolside AI",     "careers_url": "https://www.poolside.ai/careers",             "stage": "series_a"},
-        {"company": "Humanloop",       "careers_url": "https://humanloop.com/careers",               "stage": "series_a"},
-        {"company": "Causaly",         "careers_url": "https://www.causaly.com/careers",             "stage": "series_a"},
-        {"company": "Faculty AI",      "careers_url": "https://faculty.ai/careers",                  "stage": "series_b"},
-        {"company": "Conjecture",      "careers_url": "https://conjecture.dev/careers",              "stage": "seed"},
-        {"company": "Apollo Research", "careers_url": "https://apolloresearch.ai/careers",           "stage": "seed"},
-        {"company": "Gradient Labs",   "careers_url": "https://www.gradientlabs.ai/careers",         "stage": "seed"},
-        # ── Fintech / consumer AI ─────────────────────────────────────────────
-        {"company": "Cleo",            "careers_url": "https://web.meetcleo.com/careers",            "stage": "series_c"},
-        {"company": "Monzo",           "careers_url": "https://monzo.com/careers",                   "stage": "growth"},
     ]
 
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
@@ -303,6 +271,7 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
         for co in self._SEED_COMPANIES:
             if co["company"].lower() not in seen:
                 combined.append(co)
+        combined = [c for c in combined if not has_board(c["company"], BOARDS)]
 
         # Sort: companies with recent yield first
         last_yields = adaptive.get("company_yields", {})
