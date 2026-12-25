@@ -41,6 +41,7 @@ from marketforge.agents.data_collection.additional_agents import (
 from marketforge.agents.data_collection.funding_news_agent import FundingNewsDeepDiscoveryAgent
 from marketforge.agents.data_collection.recruiter_agent import RecruiterBoardsDeepAgent
 from marketforge.agents.data_collection.specialist_boards_agent import SpecialistBoardsDeepAgent
+from marketforge.connectors.places import is_outside_uk
 from marketforge.memory.postgres import AgentStateStore, JobStore, PipelineRunStore, init_database
 from marketforge.models.job import RawJob
 from marketforge.utils.cost_tracker import CostTracker
@@ -161,6 +162,12 @@ class DataCollectionLeadAgent(DeepAgent):
             if "error" in result:
                 source_errors[name] = result["error"]
             all_raw.extend(jobs)
+
+        # Reed and other UK boards also carry jobs abroad. Dropped before anything
+        # is refreshed, so ones stored earlier leave the current figures too.
+        found = len(all_raw)
+        all_raw = [j for j in all_raw if not is_outside_uk(j.location)]
+        logger.info(f"{self.agent_id}.outside_uk.rejected", count=found - len(all_raw))
 
         logger.info(
             f"{self.agent_id}.fan_out.done",
