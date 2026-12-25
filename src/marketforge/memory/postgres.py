@@ -23,6 +23,7 @@ from sqlalchemy.pool import NullPool, StaticPool
 
 from marketforge.config.settings import settings
 from marketforge.memory.columns import add_missing_column, ensure_board_columns
+from marketforge.memory.scraper_tables import ensure_scraper_tables
 
 logger = structlog.get_logger(__name__)
 
@@ -593,6 +594,7 @@ def init_database() -> None:
 
     add_missing_column(engine, "jobs", "found_by", "TEXT")
     ensure_board_columns(engine)
+    ensure_scraper_tables(engine)
 
     logger.info("database.init.complete", dialect=engine.dialect.name)
 

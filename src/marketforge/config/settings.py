@@ -54,6 +54,10 @@ class SourceSettings(BaseSettings):
     adzuna_enabled: bool = True
     # BOARD_FINDER_ENABLED=false stops looking for company job boards and marking lost ones.
     board_finder_enabled: bool = True
+    # The AI-assisted scraper (docs/plans/PLAN-004.md). In report-only mode it stores no jobs.
+    ai_scraper_enabled: bool = False
+    ai_scraper_report_only: bool = True
+    ai_scraper_run_cap_usd: float = 0.50
 
     adzuna_daily_quota: int = 200
     reed_daily_quota:   int = 400

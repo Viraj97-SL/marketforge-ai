@@ -7,7 +7,8 @@ Run the board finder over a list of companies and report the result (PLAN-003 T9
 Without --file, the companies are the employers in market.jobs that have no board
 yet. The file has one `company,website` per line; the website is optional. With
 --search, Tavily looks up missing websites, one search per company. Nothing is
-stored without --save.
+stored without --save, which also queues the careers pages of companies without a
+board for the AI scraper.
 """
 
 from __future__ import annotations
@@ -78,6 +79,8 @@ def report(selection: Selection, findings: Sequence[Finding], no_website: int) -
         f"Companies checked: {len(findings)}",
         *[f"  {_LABELS[status]}: {counts[status]}" for status in _ORDER],
         f"Boards accepted: {boards_found}",
+        "No board and the careers page needs JavaScript: "
+        f"{sum(f.status == 'not_found' and f.needs_browser for f in findings)}",
     ]
     return "\n".join(lines)
 
