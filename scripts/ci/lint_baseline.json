@@ -1,0 +1,497 @@
+{
+  "src/marketforge/agents/base.py": {
+    "unformatted": 1
+  },
+  "src/marketforge/agents/content_studio/lead_agent.py": {
+    "E501": 4,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/additional_agents.py": {
+    "B905": 2,
+    "E501": 46,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/adzuna_agent.py": {
+    "E501": 3,
+    "F401": 2,
+    "I001": 1,
+    "SIM105": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/dedup_agent.py": {
+    "B905": 1,
+    "E501": 6,
+    "F841": 1,
+    "SIM102": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/funding_news_agent.py": {
+    "B905": 1,
+    "E501": 1,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/lead_agent.py": {
+    "E501": 1,
+    "F401": 2,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/recruiter_agent.py": {
+    "E501": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/reed_agent.py": {
+    "E501": 2,
+    "F401": 1,
+    "I001": 1,
+    "SIM105": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/data_collection/source_health.py": {
+    "E501": 1
+  },
+  "src/marketforge/agents/data_collection/specialist_boards_agent.py": {
+    "E501": 2,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/__init__.py": {
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/content_studio.py": {
+    "E501": 1,
+    "E701": 3,
+    "I001": 3,
+    "N806": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/data_collection.py": {
+    "E501": 2,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/market_analysis.py": {
+    "ANN202": 1,
+    "E501": 1,
+    "I001": 2,
+    "N806": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/master.py": {
+    "I001": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/ml_engineering.py": {
+    "E501": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/ops_monitor.py": {
+    "E501": 2,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/qa_testing.py": {
+    "E501": 2,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/research.py": {
+    "E501": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/security.py": {
+    "E501": 2,
+    "F401": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/states.py": {
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/graphs/user_insights.py": {
+    "E501": 1,
+    "F401": 2,
+    "F841": 1,
+    "I001": 3,
+    "N806": 3,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/market_analysis/lead_agent.py": {
+    "ANN001": 2,
+    "ANN202": 2,
+    "B007": 4,
+    "E501": 13,
+    "F401": 1,
+    "F841": 4,
+    "I001": 2,
+    "SIM102": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/ml_engineering/feature_agent.py": {
+    "F401": 1
+  },
+  "src/marketforge/agents/ml_engineering/lead_agent.py": {
+    "ANN001": 1,
+    "ANN202": 1,
+    "E501": 16,
+    "E701": 5,
+    "F401": 1,
+    "F841": 1,
+    "I001": 11,
+    "N806": 8,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/ml_engineering/registry_agent.py": {
+    "F401": 1
+  },
+  "src/marketforge/agents/ops_monitor/lead_agent.py": {
+    "B007": 1,
+    "E501": 10,
+    "E701": 3,
+    "F401": 2,
+    "I001": 6,
+    "SIM105": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/qa_testing/lead_agent.py": {
+    "ANN202": 1,
+    "B905": 1,
+    "E501": 21,
+    "I001": 6,
+    "SIM114": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/research/ashe_salary_agent.py": {
+    "ANN001": 1,
+    "E501": 5,
+    "F401": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/research/grad_outcomes_agent.py": {
+    "E501": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/research/lead_agent.py": {
+    "ANN001": 1,
+    "ANN202": 1,
+    "B007": 4,
+    "E501": 9,
+    "F401": 2,
+    "F841": 1,
+    "I001": 5,
+    "N801": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/research/ons_vacancy_agent.py": {
+    "E501": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/research/sponsor_register_agent.py": {
+    "E501": 3,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/security/guardrails.py": {
+    "E501": 1,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/security/lead_agent.py": {
+    "B007": 1,
+    "E501": 5,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/agents/user_insights/lead_agent.py": {
+    "E501": 2,
+    "E741": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/config/settings.py": {
+    "E501": 3,
+    "UP037": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/connectors/base.py": {
+    "unformatted": 1
+  },
+  "src/marketforge/cv/ats_scorer.py": {
+    "B905": 1,
+    "E501": 2,
+    "F401": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/cv/gap_analyser.py": {
+    "ANN001": 1,
+    "E501": 6,
+    "I001": 2,
+    "N806": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/cv/gdpr.py": {
+    "N818": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/cv/parser.py": {
+    "E501": 7,
+    "unformatted": 1
+  },
+  "src/marketforge/cv/scanner.py": {
+    "F541": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/memory/postgres.py": {
+    "ANN201": 1,
+    "E501": 10,
+    "F401": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "src/marketforge/memory/redis_cache.py": {
+    "ANN202": 1,
+    "B905": 1,
+    "E501": 1,
+    "I001": 2,
+    "SIM105": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/ml/prescreen.py": {
+    "ANN202": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/models/job.py": {
+    "E501": 1,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/models/state.py": {
+    "F401": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/nlp/taxonomy.py": {
+    "E501": 120,
+    "F401": 3,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/utils/cost_tracker.py": {
+    "E501": 2,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "src/marketforge/utils/logger.py": {
+    "unformatted": 1
+  },
+  "src/marketforge/utils/stats.py": {
+    "unformatted": 1
+  },
+  "tests/conftest.py": {
+    "unformatted": 1
+  },
+  "tests/load/locustfile.py": {
+    "ANN201": 10,
+    "E501": 2,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "tests/test_agents/test_agents.py": {
+    "ANN001": 53,
+    "ANN201": 18,
+    "ANN202": 21,
+    "E501": 1,
+    "E741": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "tests/test_agents/test_external_stats_agents.py": {
+    "ANN001": 24,
+    "ANN002": 1,
+    "ANN003": 1,
+    "ANN201": 11,
+    "ANN202": 4,
+    "ANN204": 4,
+    "E501": 16,
+    "I001": 10,
+    "unformatted": 1
+  },
+  "tests/test_agents/test_salary_intelligence.py": {
+    "ANN001": 6,
+    "ANN201": 5,
+    "ANN202": 1,
+    "E501": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "tests/test_api.py": {
+    "ANN001": 50,
+    "ANN201": 50,
+    "E501": 9,
+    "I001": 3,
+    "unformatted": 1
+  },
+  "tests/test_api_entry_level.py": {
+    "ANN001": 7,
+    "ANN201": 7,
+    "E501": 1,
+    "I001": 3,
+    "unformatted": 1
+  },
+  "tests/test_connectors/test_ats_direct.py": {
+    "ANN001": 15,
+    "ANN003": 3,
+    "ANN201": 28
+  },
+  "tests/test_connectors/test_board_dedup.py": {
+    "ANN201": 3
+  },
+  "tests/test_connectors/test_career_page.py": {
+    "ANN001": 6,
+    "ANN002": 1,
+    "ANN201": 9
+  },
+  "tests/test_connectors/test_connectors.py": {
+    "ANN201": 15,
+    "I001": 3,
+    "unformatted": 1
+  },
+  "tests/test_core.py": {
+    "ANN001": 36,
+    "ANN201": 58,
+    "ANN202": 4,
+    "E741": 4,
+    "F401": 3,
+    "I001": 3,
+    "SIM105": 1,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_ats_scorer.py": {
+    "ANN003": 1,
+    "ANN201": 25,
+    "E501": 2,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_cv_api.py": {
+    "ANN001": 27,
+    "ANN201": 24,
+    "ANN202": 1,
+    "E501": 8,
+    "F401": 1,
+    "I001": 3,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_cv_parser.py": {
+    "ANN201": 22,
+    "E501": 3,
+    "F401": 2,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_cv_security.py": {
+    "ANN201": 18,
+    "E501": 2,
+    "F401": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_gap_analyser.py": {
+    "ANN001": 16,
+    "ANN201": 15,
+    "E501": 8,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_gap_plan.py": {
+    "ANN001": 6,
+    "ANN002": 3,
+    "ANN003": 3,
+    "ANN201": 5,
+    "ANN202": 2,
+    "ANN204": 4,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_gdpr.py": {
+    "ANN201": 21,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "tests/test_cv/test_gdpr_audit.py": {
+    "ANN001": 2,
+    "ANN201": 27,
+    "ANN204": 2,
+    "E501": 1,
+    "E702": 1,
+    "F401": 3,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "tests/test_graphs/test_data_collection_persistence.py": {
+    "ANN001": 16,
+    "ANN002": 1,
+    "ANN201": 7,
+    "ANN202": 2
+  },
+  "tests/test_graphs/test_smoke.py": {
+    "ANN001": 1,
+    "ANN201": 16,
+    "E501": 4,
+    "F401": 6,
+    "I001": 4,
+    "unformatted": 1
+  },
+  "tests/test_graphs/test_source_health.py": {
+    "ANN001": 24,
+    "ANN002": 1,
+    "ANN201": 14,
+    "ANN202": 8
+  },
+  "tests/test_nlp/test_extraction.py": {
+    "ANN001": 5,
+    "ANN002": 1,
+    "ANN003": 1,
+    "ANN201": 9,
+    "ANN202": 3,
+    "ANN204": 1,
+    "E501": 4,
+    "I001": 1,
+    "unformatted": 1
+  },
+  "tests/test_nlp/test_relevance.py": {
+    "ANN201": 11,
+    "E501": 2,
+    "unformatted": 1
+  },
+  "tests/test_security_hardening.py": {
+    "ANN001": 17,
+    "ANN201": 27,
+    "ANN202": 1,
+    "I001": 2,
+    "unformatted": 1
+  },
+  "tests/test_suite.py": {
+    "ANN001": 45,
+    "ANN201": 52,
+    "ANN202": 11,
+    "E402": 3,
+    "E501": 14,
+    "F401": 3,
+    "I001": 10,
+    "unformatted": 1
+  }
+}
