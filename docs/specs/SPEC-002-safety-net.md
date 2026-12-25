@@ -121,8 +121,8 @@ Rollback: each step is its own commit and can be reverted alone.
 
 | Requirement | Acceptance criteria | Planned tests | Status |
 |---|---|---|---|
-| FR-1 to FR-3 | AC-1 | Trial pull request with a deliberate fault | Not started |
-| FR-4, FR-5 | AC-2, AC-3 | Trial pull request with a deliberate fault | Not started |
-| FR-6 to FR-9 | AC-4 to AC-7 | Backend and frontend CI | Not started |
-| FR-10 to FR-13 | AC-8, AC-9 | Two builds compared; blocked deploy | Not started |
-| FR-14, FR-15 | AC-10 | `tests/test_release_check.py` | Not started |
+| FR-1 to FR-3 | AC-1 | Trial pull request with a deliberate fault | Done, except the formatting commit (T11) |
+| FR-4, FR-5 | AC-2, AC-3 | Trial pull request with a deliberate fault | Done |
+| FR-6 to FR-9 | AC-4 to AC-7 | Backend and frontend CI | Done |
+| FR-10 to FR-13 | AC-8, AC-9 | Two builds compared; release seen to wait for CI | Done; a blocked deploy was not tried |
+| FR-14, FR-15 | AC-10 | `tests/test_release_check.py` in the backend | Done |

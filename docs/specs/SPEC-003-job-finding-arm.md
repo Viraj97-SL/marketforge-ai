@@ -162,7 +162,12 @@ Rollback: each source has an on/off setting, and a board can be paused in the ta
 
 | Requirement | Acceptance criteria | Planned tests | Status |
 |---|---|---|---|
-| FR-1 to FR-3 | AC-1 to AC-3 | `tests/test_connectors/test_ats_direct.py` | Not started |
-| FR-4 to FR-9 | AC-4 to AC-8 | `tests/test_connectors/test_board_finder.py` | Not started |
+| FR-1 (Workable) | AC-1, AC-2 | `tests/test_connectors/test_workable.py` | Built, live check pending |
+| FR-1 (other four systems) | AC-1, AC-2 | `tests/test_connectors/test_more_systems.py`, `tests/test_connectors/test_board_fetch.py` | Built, live check pending |
+| FR-2, FR-3 | AC-3 | `tests/test_connectors/test_crawl_list.py`, `tests/test_graphs/test_data_collection_persistence.py` | Built, live check pending |
+| FR-7 | Table, first content and fallback | `tests/test_memory/test_company_boards.py` | Built, live check pending |
+| FR-6 (when reading a board) | A board with zero jobs is reported as not confirmed | `tests/test_connectors/test_board_fetch.py` | Built, live check pending |
+| FR-4 to FR-6, FR-8, FR-9 | AC-4 to AC-8 | `tests/test_connectors/test_board_finder.py` | Not started |
 | FR-10 to FR-16 | AC-9 to AC-13 | `tests/test_connectors/test_ai_recipes.py` | Not started |
-| FR-17, FR-18 | Checked at release | Live check | Not started |
+| FR-17 | `found_by` on new and existing databases | `tests/test_memory/test_found_by.py` | Built, live check pending |
+| FR-18 | Checked at release | Live check | Not started |

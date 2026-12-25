@@ -235,7 +235,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                 salary_min=sal_min, salary_max=sal_max,
                 salary_currency=detect_salary_currency(f"{sal_text} {desc}"),
                 description=desc[:4000], url=href,
-                source="specialist_boards",
+                source="specialist_boards", found_by="page_data",
             ))
 
         # Fallback: link-text scan if no cards found
@@ -255,7 +255,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
                         job_id=stable_job_id("sb", href),
                         title=text.strip(), company="Unknown", location="UK",
                         description=text, url=href,
-                        source="specialist_boards",
+                        source="specialist_boards", found_by="page_data",
                     ))
             jobs = jobs[:15]
 
