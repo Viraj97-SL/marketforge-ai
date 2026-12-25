@@ -7,6 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Records of which source showed which job, in which week and with what pay (`market.job_sources`, `market.job_weeks`), and when a job was first seen. Published figures do not use them yet. (SPEC-004)
 - One pay rule for all sources, which judges each amount by the words next to it. Its reading, and Adzuna's mark for pay that it predicted, are stored next to the old values. (SPEC-004)
+- `python -m marketforge.memory.backfill`: fills in these records for older jobs. It is a dry run unless `--apply` is given, and `--undo` takes a run back. (SPEC-004)
 - `POSTINGS_METHOD` setting, default 1. Method 2 is not built yet. (SPEC-004)
 - `worker.py` reports every job to Telegram, and runs the weekly analysis, retraining and official statistics after ingest when they are overdue. Railway only ever started ingest. (SPEC-006)
 - Telegram alerts. Each worker job can run inside `monitored_run()`, which sends one message per run, reports crashes at once, and lists new problems found in the data and in the log. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to switch them on. (SPEC-006)

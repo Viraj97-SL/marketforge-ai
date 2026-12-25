@@ -18,7 +18,7 @@
 - [x] **T2. One pay rule** (FR-11 to FR-13). Tests: AC-12 to AC-15.
 - [x] **T3. Source and weekly records** (FR-1 to FR-3, FR-10 raw values, FR-19). Tests: AC-1 and AC-3 as far as records go.
 - [x] **T4. Proof that nothing published moved.** The old code's output is a file that the new code must reproduce.
-- [ ] **T5. Backfill command** (FR-18), with a dry run and undo. Tests: AC-20. In its own pull request.
+- [x] **T5. Backfill command** (FR-18), with a dry run and undo. Tests: AC-20. In its own pull request.
 
 ### Release 2: backfill (rollout step 2)
 - [ ] **T6.** Back up the database, then run the dry run. The owner reads the report, then it is applied.
