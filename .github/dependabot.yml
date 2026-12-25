@@ -7,6 +7,10 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    ignore:
+      # 2.1 broke production in December 2026. Moving to it is planned work.
+      - dependency-name: sqlalchemy
+        versions: [">=2.1"]
     groups:
       python:
         applies-to: version-updates
