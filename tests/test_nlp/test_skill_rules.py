@@ -27,10 +27,19 @@ def _skills(text: str) -> set[str]:
         "You will excel at this, spark ideas and feast on Fridays.",
         "Our Albert Dock office. A swift process.",
         "You bring stakeholder alignment.",
+        "You must react quickly to changing priorities.",
+        "This is the tip of the iceberg.",
+        "Excel in your career with us.",
+        "Kind regards, Julia",
     ],
 )
 def test_ordinary_words_are_not_skills(text: str) -> None:
     assert _skills(text) == set()
+
+
+@pytest.mark.parametrize("terms", ["AWS/GCP", "ML/AI", "R/SAS"])
+def test_a_slash_between_two_skills_splits_them(terms: str) -> None:
+    assert split_compound_term(terms) == terms.split("/")
 
 
 def test_an_ordinary_word_beside_a_skill_stays_ordinary() -> None:
@@ -45,6 +54,13 @@ def test_an_ordinary_word_beside_a_skill_stays_ordinary() -> None:
         ("We build REST APIs", {"REST API"}),
         ("Tools: Excel, Tableau, Power BI", {"Excel", "Tableau", "Power BI"}),
         ("C++20 on Linux", {"C++", "Linux"}),
+        ("Spark, Airflow, Flask", {"Apache Spark", "Apache Airflow", "Flask"}),
+        ("LLMs such as Claude or Gemini", {"Anthropic Claude", "Gemini"}),
+        ("Data orchestration with Airflow or Prefect.", {"Apache Airflow", "Prefect"}),
+        ("Helm charts", {"Helm"}),
+        ("Strong Excel skills.", {"Excel"}),
+        ("Rust developer wanted", {"Rust"}),
+        ("ASP.NET Core and React", {".NET", "React"}),
         ("Azure OpenAI and AWS Lambda", {"Azure OpenAI", "AWS Lambda"}),
     ],
 )
@@ -81,6 +97,8 @@ def test_one_name_with_a_slash_stays_whole(name: str) -> None:
         ("Chief AI Engineer", ("ai_engineer", "principal")),
         ("Lead Generation Manager", ("other", "unknown")),
         ("Product Owner, Machine Learning", ("ai_product_manager", "unknown")),
+        ("CV Engineer (Autonomous Vehicles)", ("computer_vision_engineer", "unknown")),
+        ("HGV CV Engineer", ("other", "unknown")),
         ("ETL Developer", ("data_engineer", "unknown")),
         ("LLM Architect", ("ai_engineer", "unknown")),
     ],

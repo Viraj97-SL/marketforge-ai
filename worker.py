@@ -78,6 +78,8 @@ def job_ingest(run) -> None:
                 WHERE NOT EXISTS (
                     SELECT 1 FROM {skills_t} s WHERE s.job_id = j.job_id
                 )
+                -- newest first, so that adverts without skills cannot hold up new ones
+                ORDER BY CASE WHEN j.first_seen_at IS NULL THEN 1 ELSE 0 END, j.first_seen_at DESC
             """)).fetchall()
 
         log.info("worker.ingest.nlp_start", jobs=len(rows))

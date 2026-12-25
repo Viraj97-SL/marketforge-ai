@@ -1266,16 +1266,17 @@ elif page == "Job Board":
     total_indexed = 0
     try:
         from marketforge.memory.postgres import get_sync_engine
+        from marketforge.memory.skill_rows import found_skills
         from sqlalchemy import text as st_text
         engine = get_sync_engine()
         tbl    = "jobs" if engine.dialect.name == "sqlite" else "market.jobs"
-        sk_tbl = "job_skills" if engine.dialect.name == "sqlite" else "market.job_skills"
+        sk_tbl = found_skills(engine.dialect.name == "sqlite")
 
         is_sqlite = engine.dialect.name == "sqlite"
         if is_sqlite:
-            skills_agg = f"(SELECT GROUP_CONCAT(skill, ', ') FROM (SELECT skill FROM {sk_tbl} WHERE job_id = j.job_id ORDER BY confidence DESC LIMIT 8))"
+            skills_agg = f"(SELECT GROUP_CONCAT(skill, ', ') FROM (SELECT skill FROM {sk_tbl} s WHERE job_id = j.job_id ORDER BY confidence DESC LIMIT 8))"
         else:
-            skills_agg = f"(SELECT STRING_AGG(skill, ', ' ORDER BY confidence DESC) FROM (SELECT skill, confidence FROM {sk_tbl} WHERE job_id = j.job_id ORDER BY confidence DESC LIMIT 8) _s)"
+            skills_agg = f"(SELECT STRING_AGG(skill, ', ' ORDER BY confidence DESC) FROM (SELECT skill, confidence FROM {sk_tbl} s WHERE job_id = j.job_id ORDER BY confidence DESC LIMIT 8) _s)"
 
         with engine.connect() as conn:
             total_indexed = conn.execute(st_text(f"SELECT COUNT(*) FROM {tbl}")).scalar() or 0

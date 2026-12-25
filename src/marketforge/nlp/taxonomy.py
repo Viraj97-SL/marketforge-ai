@@ -171,8 +171,8 @@ SKILL_TAXONOMY: list[dict] = [
 
 
 _COMPOUND_SPLIT_RE = re.compile(r"\s*(?:/|,|&|\band\b)\s*", re.I)
-# TCP/IP, CI/CD, PL/SQL, A/B testing: short capitals around the slash
-_ONE_NAME_WITH_SLASH_RE = re.compile(r"[A-Z]{1,3}/[A-Z]{1,3}(?: \w+)?")
+# A slash usually separates two skills ("AWS/GCP"). In these it is part of the name.
+_ONE_NAME_WITH_SLASH_RE = re.compile(r"(?:A/B|CI/CD|I/O|PL/SQL|TCP/IP|UI/UX|UX/UI)(?: \w+)?", re.I)
 
 
 def split_compound_term(term: str) -> list[str]:
@@ -644,8 +644,8 @@ _ROLE_PATTERNS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\bmlops|ml\s+ops|(?:ml|machine\s+learning)\s+(?:platform|infra)",
                 re.I),                                                       "mlops_engineer"),
     (re.compile(r"\bnlp\s+eng|natural\s+language.*eng", re.I),                "nlp_engineer"),
-    (re.compile(r"\bcomputer\s+vision|cv\s+eng(?!.*\b(?:vehicle|hgv))|perception\s+eng",
-                re.I),                                                       "computer_vision_engineer"),
+    (re.compile(r"\bcomputer\s+vision|\bperception\s+eng|"
+                r"^(?!.*\b(?:hgv|commercial\s+vehicles?)\b).*\bcv\s+eng", re.I),                                                       "computer_vision_engineer"),
     (re.compile(r"\bresearch\s+sci|principal\s+research|staff\s+research", re.I), "research_scientist"),
     (re.compile(r"\bapplied\s+sci", re.I),                                    "applied_scientist"),
     (re.compile(r"\bdata\s+eng", re.I),                                       "data_engineer"),

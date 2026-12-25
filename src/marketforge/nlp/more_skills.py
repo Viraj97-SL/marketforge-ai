@@ -27,7 +27,7 @@ MORE_SKILLS: list[dict[str, Any]] = [
         "kdb+",
         ("Bash", "bash scripting", "shell scripting"),
         ("C#", "c sharp"),
-        (".NET", "dotnet", ".net core"),
+        (".NET", "dotnet", ".net core", "asp.net", "asp.net core"),
         ("Node.js", "nodejs"),
         "React",
     ),

@@ -140,7 +140,7 @@
 ],
 "snapshots": [
 ["ai_engineer", {"Docker": 7, "PyTorch": 7, "Python": 6}, [], [], null, null, null, 0, 13, 0.0, {}],
-["all", {"Docker": 8, "PyTorch": 16, "Python": 36, "SQL": 14}, ["Python", "PyTorch", "SQL", "Docker"], [], 50000.0, 60000.0, 67500.0, 33, 62, 0.0, {"Leeds": 16, "London": 22, "Manchester": 16, "Other": 8}],
+["all", {"Docker": 8, "PyTorch": 16, "Python": 36, "SQL": 14}, [], [], 50000.0, 60000.0, 67500.0, 33, 62, 0.0, {"Leeds": 16, "London": 22, "Manchester": 16, "Other": 8}],
 ["data_scientist", {"Python": 14, "SQL": 7}, [], [], null, null, null, 0, 14, 0.0, {}],
 ["ml_engineer", {"PyTorch": 7, "Python": 7}, [], [], 25000.0, 60000.0, 67500.0, 11, 14, 0.0, {}],
 ["mlops_engineer", {"Python": 7, "SQL": 6}, [], [], null, null, null, 0, 13, 0.0, {}]
