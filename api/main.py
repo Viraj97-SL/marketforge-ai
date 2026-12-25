@@ -506,7 +506,7 @@ STRUCTURED DATA (do not invent statistics outside this set):
 - Experience level: {profile.experience_level}
 - Market match: {match_str}
 - Top skill gaps vs market: {gap_str or 'none identified'}
-- Best sector fits (overlap with a short skill list, not job data): {sector_str or 'not enough data'}
+- Best sector fits (overlap with short skill lists, not job data): {sector_str or 'not enough data'}
 - Median salary benchmark: {sal_str}
 - Visa sponsorship needed: {profile.visa_sponsorship}
 
