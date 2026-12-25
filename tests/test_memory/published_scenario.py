@@ -1,8 +1,10 @@
 """
 One messy collection week, and everything that is published from it.
 
-`published_before.json` was written by running this file on commit bb57e0f, the
-last one before SPEC-004:
+`published_before.json` was written by running this file on commit 71e7798, the
+last one before SPEC-004. An earlier recording, from bb57e0f, was replaced
+because pay that Adzuna guessed and unstated recruiter locations changed on
+`main` in between:
 
     python -m tests.test_memory.published_scenario
 
@@ -332,7 +334,7 @@ def _one_item_per_line(result: dict[str, Any]) -> str:
 def main() -> None:
     import tempfile
 
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         engine = create_engine(f"sqlite:///{folder}/before.db")
         with (
             patch.object(pg, "get_sync_engine", lambda: engine),
