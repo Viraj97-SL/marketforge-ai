@@ -29,6 +29,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Adzuna is searched again. Its searches could match nothing, and after three empty runs each one was dropped for good. Titles are now searched, with paging. Pay that Adzuna estimated is not stored. (SPEC-001)
+- Recruiter boards are searched again; every agency had been dropped for a low score. A recruiter advert that names no place is no longer counted as London. (SPEC-001)
+- A source that makes no requests at all is reported as failed, not as empty. (SPEC-001)
 - Jobs outside the UK are no longer collected from Reed and other UK boards, and ones stored earlier are left out of the job list and city counts. (SPEC-004)
 - City counts read UK postcodes and London districts (`EC1N2NS` is London, `G21AL` is Glasgow), and no longer show regions as cities. `/market/cities` also returns `jobs_with_city`. (SPEC-004)
 - A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
