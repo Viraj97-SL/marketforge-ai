@@ -1,31 +1,30 @@
 """
-MarketForge AI — Department 1: AdzunaDeepScoutAgent
-
-A genuine deep agent, not an API wrapper. The plan() phase builds
-a dynamic query matrix based on prior-run coverage gap analysis.
-The reflect() phase prunes low-yield queries from the next run's matrix.
+MarketForge AI — Department 1: Adzuna. One title search per role, with paging.
 """
 from __future__ import annotations
 
 import asyncio
-import time
-from datetime import date
 from typing import Any
 
 import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
-from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
+from marketforge.agents.data_collection.source_health import (
+    record_error,
+    record_missing_key,
+    record_status,
+)
 from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
+from marketforge.models.pay import SourcePay
 
 logger = structlog.get_logger(__name__)
 
 ADZUNA_BASE = "https://api.adzuna.com/v1/api/jobs/gb/search"
 
-# ── Role × location query matrix (seed — agent learns from this) ──────────────
+# ── Job titles to search for ──────────────────────────────────────────────────
 _BASE_ROLES = [
     "AI Engineer", "Machine Learning Engineer", "ML Engineer",
     "LLM Engineer", "Data Scientist", "MLOps Engineer",
@@ -33,11 +32,10 @@ _BASE_ROLES = [
     "Applied Scientist", "Data Engineer", "AI Safety Researcher",
     "Generative AI Engineer", "Foundation Model Engineer",
 ]
-_BASE_LOCATIONS = [
-    "London", "United Kingdom", "Remote UK",
-    "Manchester", "Cambridge", "Edinburgh",
-]
-_SALARY_BANDS = [None, "30000", "60000", "90000"]   # min salary filters
+_PAGE_SIZE = 50
+_MAX_PER_ROLE = 200
+# Adzuna does not publish its limits per minute, so requests are spread out.
+_PACE_S = 2.5
 
 
 class AdzunaConnector(JobSourceConnector):
@@ -46,10 +44,11 @@ class AdzunaConnector(JobSourceConnector):
     source_name = "adzuna"
     daily_quota = settings.sources.adzuna_daily_quota
 
-    def __init__(self) -> None:
+    def __init__(self, pace_s: float = 0.2) -> None:
         self._app_id  = settings.sources.adzuna_app_id
         self._app_key = settings.sources.adzuna_app_key
         self._calls   = 0
+        self._pace_s  = pace_s
 
     async def search(
         self,
@@ -64,10 +63,7 @@ class AdzunaConnector(JobSourceConnector):
                     logger.warning("adzuna.quota_reached", calls=self._calls)
                     break
                 try:
-                    batch = await self._single_search(client, query, max_per_query)
-                    jobs.extend(batch)
-                    self._calls += 1
-                    await asyncio.sleep(0.2)   # polite pacing
+                    jobs.extend(await self._all_pages(client, query, max_per_query))
                 except httpx.HTTPStatusError as exc:
                     record_error(exc, "adzuna")
                     logger.error("adzuna.http_error", status=exc.response.status_code, query=query[:40])
@@ -77,21 +73,43 @@ class AdzunaConnector(JobSourceConnector):
                     logger.error("adzuna.search_error", query=query[:40], error=type(exc).__name__)
         return jobs
 
-    async def _single_search(
-        self, client: httpx.AsyncClient, query: str, max_results: int
+    async def _all_pages(
+        self, client: httpx.AsyncClient, query: str, wanted: int
     ) -> list[RawJob]:
-        params = {
+        """Pages for one job title, until one is not full or enough were read."""
+        jobs: list[RawJob] = []
+        for page in range(1, -(-wanted // _PAGE_SIZE) + 1):
+            if self._calls >= self.daily_quota:
+                break
+            if self._calls:
+                await asyncio.sleep(self._pace_s)
+            self._calls += 1
+            try:
+                found, batch = await self._read_page(client, query, page, min(wanted, _PAGE_SIZE))
+            except httpx.HTTPError as exc:
+                if not jobs:
+                    raise
+                record_error(exc, "adzuna")   # keep the pages already read
+                break
+            jobs.extend(batch)
+            if found < _PAGE_SIZE:
+                break
+        return jobs
+
+    async def _read_page(
+        self, client: httpx.AsyncClient, query: str, page: int, size: int
+    ) -> tuple[int, list[RawJob]]:
+        # The words must be in the title. `what` also reads the advert, so a place
+        # added to it ("AI Engineer London") matched nothing.
+        params: dict[str, str | int] = {
             "app_id":           self._app_id,
             "app_key":          self._app_key,
-            "results_per_page": min(max_results, 50),
-            "what":             query,
-            "where":            "United Kingdom",
+            "results_per_page": size,
+            "title_only":       query,
             "sort_by":          "date",
             "max_days_old":     8,
-            "category":         "it-jobs",
-            "content-type":     "application/json",
         }
-        resp = await client.get(f"{ADZUNA_BASE}/1", params=params)
+        resp = await client.get(f"{ADZUNA_BASE}/{page}", params=params)
         resp.raise_for_status()
         record_status(resp.status_code, "adzuna")
         data = resp.json()
@@ -102,8 +120,8 @@ class AdzunaConnector(JobSourceConnector):
                 jobs.append(self._parse(r))
             except Exception as exc:
                 logger.debug("adzuna.parse_skip", title=r.get("title", "?"), error=str(exc))
-        logger.debug("adzuna.query_done", query=query[:40], count=len(jobs))
-        return jobs
+        logger.debug("adzuna.query_done", query=query[:40], page=page, count=len(jobs))
+        return len(data.get("results", [])), jobs
 
     def _parse(self, r: dict) -> RawJob:
         from datetime import datetime
@@ -127,13 +145,25 @@ class AdzunaConnector(JobSourceConnector):
             except ValueError:
                 pass
 
+        # Adzuna guesses the pay when an advert gives none. A guess is not the
+        # employer's figure, so it is left out.
+        guessed = str(r.get("salary_is_predicted")).lower() in ("1", "true")
+        salary_min = None if guessed else r.get("salary_min")
+        salary_max = None if guessed else r.get("salary_max")
+
         return RawJob(
             job_id=f"adzuna_{r['id']}",
             title=title,
             company=r.get("company", {}).get("display_name", "Unknown"),
             location=loc,
-            salary_min=r.get("salary_min"),
-            salary_max=r.get("salary_max"),
+            salary_min=salary_min,
+            salary_max=salary_max,
+            source_pay=SourcePay(
+                r.get("salary_min"),
+                r.get("salary_max"),
+                "GBP",  # we only call the /gb/ service
+                {"salary_is_predicted": r.get("salary_is_predicted")},
+            ),
             description=desc[:10_000],
             url=r.get("redirect_url", ""),
             source="adzuna", found_by="feed",
@@ -144,174 +174,47 @@ class AdzunaConnector(JobSourceConnector):
 
 class AdzunaDeepScoutAgent(DeepAgent):
     """
-    Deep Agent for the Adzuna UK job API.
+    Deep Agent for the Adzuna API.
 
-    plan():     Reads prior run state. Builds a dynamic query matrix by:
-                (a) restoring the base role × location matrix,
-                (b) pruning queries with consistently zero yield (learned),
-                (c) adding salary band variants for roles with high disclosure rates,
-                (d) boosting query budget for role categories trending up (from ML forecast).
+    plan():    One title search per role.
+    execute(): Runs them one after another, spaced out, up to the daily quota.
+    reflect(): Rates the run by its yield.
+    output():  Returns the jobs and the source's telemetry.
 
-    execute():  Runs the query matrix in parallel batches, respects the daily quota,
-                tracks yield per query for the reflect() phase, and performs
-                intra-run dedup before returning.
-
-    reflect():  Computes yield_per_query across the run. Prunes queries that
-                returned 0 results for 3 consecutive runs (stored in adaptive_params).
-                Flags anomalous spikes (possible API schema changes) as warnings.
-                Updates adaptive_params["pruned_queries"] so next plan() skips them.
-
-    output():   Returns validated RawJob list and per-source telemetry.
+    It used to drop a search for good after three empty runs. A period without a
+    working key therefore dropped all of them, and the source stopped silently.
     """
 
     agent_id   = "adzuna_deep_scout_v1"
     department = "data_collection"
 
-    def __init__(self) -> None:
-        self._connector = AdzunaConnector()
-
-    # ── PLAN ─────────────────────────────────────────────────────────────────
-
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        adaptive = state.get("adaptive_params", {})
-        pruned   = set(adaptive.get("pruned_queries", []))
-        top_roles_by_demand = context.get("top_role_categories_by_demand", [])
-
-        # Build query matrix: role × location (+ salary band for high-disclosure roles)
-        matrix: list[dict] = []
-        for role in _BASE_ROLES:
-            for loc in _BASE_LOCATIONS:
-                query = f"{role} {loc}"
-                if query not in pruned:
-                    priority = 2 if any(role.lower() in cat for cat in top_roles_by_demand) else 1
-                    matrix.append({"query": query, "priority": priority, "salary_min": None})
-
-                # Add salary-band variant for senior roles (improves salary data coverage)
-                if any(kw in role.lower() for kw in ("lead", "staff", "principal", "head")):
-                    for band in _SALARY_BANDS[2:]:   # £60k+, £90k+
-                        bq = f"{role} {loc}"
-                        if bq not in pruned:
-                            matrix.append({"query": bq, "priority": 1, "salary_min": band})
-
-        # Sort by priority descending; cap to daily quota
-        matrix.sort(key=lambda x: x["priority"], reverse=True)
-        matrix = matrix[:self._connector.daily_quota]
-
-        logger.info(
-            f"{self.agent_id}.plan.done",
-            total_queries=len(matrix),
-            pruned=len(pruned),
-        )
-        return {"query_matrix": matrix, "adaptive": adaptive}
-
-    # ── EXECUTE ───────────────────────────────────────────────────────────────
+        return {"queries": list(_BASE_ROLES)}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        matrix: list[dict] = plan["query_matrix"]
-        if not matrix:
-            return {"jobs": [], "yield_per_query": {}}
         if not (settings.sources.adzuna_app_id and settings.sources.adzuna_app_key):
             record_missing_key("ADZUNA_APP_ID or ADZUNA_APP_KEY")
-            return {"jobs": [], "yield_per_query": {}}
-
-        all_jobs: list[RawJob] = []
-        yield_log: dict[str, int] = {}
-        seen_hashes: set[str] = set()
-
-        # Fan-out in batches of 10 to respect rate limits
-        sem = asyncio.Semaphore(10)
-
-        async def run_query(item: dict) -> list[RawJob]:
-            async with sem:
-                query = item["query"]
-                connector = AdzunaConnector()
-                batch = await connector.safe_search([query])
-                # Intra-run dedup by hash
-                unique = []
-                for job in batch:
-                    if job.dedup_hash not in seen_hashes:
-                        seen_hashes.add(job.dedup_hash)
-                        unique.append(job)
-                yield_log[query] = len(unique)
-                return unique
-
-        results = await asyncio.gather(*[run_query(q) for q in matrix], return_exceptions=True)
-        for r in results:
-            if isinstance(r, list):
-                all_jobs.extend(r)
-
-        logger.info(
-            f"{self.agent_id}.execute.done",
-            total_jobs=len(all_jobs),
-            queries_run=len(matrix),
+            return {"jobs": []}
+        found = await AdzunaConnector(pace_s=_PACE_S).safe_search(
+            plan["queries"], max_per_query=_MAX_PER_ROLE
         )
-        return {"jobs": all_jobs, "yield_per_query": yield_log}
-
-    # ── REFLECT ───────────────────────────────────────────────────────────────
+        jobs = list({job.dedup_hash: job for job in found}.values())
+        logger.info(f"{self.agent_id}.execute.done", total_jobs=len(jobs), found=len(found))
+        return {"jobs": jobs}
 
     async def reflect(
-        self,
-        plan: dict[str, Any],
-        result: dict[str, Any],
-        state: dict[str, Any],
+        self, plan: dict[str, Any], result: dict[str, Any], state: dict[str, Any]
     ) -> dict[str, Any]:
-        jobs     = result.get("jobs", [])
-        yld_map  = result.get("yield_per_query", {})
-        adaptive = plan.get("adaptive", {})
+        found = len(result.get("jobs", []))
+        state["adaptive_params"] = {"last_yield": found}
+        state["last_yield"] = found
+        quality = "good" if found >= 20 else ("warning" if found else "poor")
+        return {"quality": quality, "yield": found, "notes": f"yield={found}"}
 
-        # Track zero-yield queries across runs
-        zero_yield_counts: dict[str, int] = adaptive.get("zero_yield_counts", {})
-        for query, count in yld_map.items():
-            if count == 0:
-                zero_yield_counts[query] = zero_yield_counts.get(query, 0) + 1
-            else:
-                zero_yield_counts.pop(query, None)   # reset on any yield
-
-        # Prune queries with 3+ consecutive zero-yield runs
-        pruned: list[str] = adaptive.get("pruned_queries", [])
-        newly_pruned = [q for q, c in zero_yield_counts.items() if c >= 3 and q not in pruned]
-        pruned.extend(newly_pruned)
-        if newly_pruned:
-            logger.info(f"{self.agent_id}.reflect.pruned", queries=newly_pruned)
-
-        # Quality assessment
-        quality = "good"
-        notes   = f"yield={len(jobs)}, queries={len(yld_map)}"
-        if len(jobs) == 0:
-            quality = "poor"
-            notes   = "zero yield — check API key and quota"
-        elif len(jobs) < 20:
-            quality = "warning"
-            notes   = f"low yield ({len(jobs)}) — check query matrix"
-
-        # Update salary disclosure rate for adaptive query weighting
-        disclosed = sum(1 for j in jobs if j.salary_min or j.salary_max)
-        salary_disclosure_rate = disclosed / max(len(jobs), 1)
-
-        # Save adaptive params back
-        adaptive["zero_yield_counts"]     = zero_yield_counts
-        adaptive["pruned_queries"]        = pruned
-        adaptive["last_yield"]            = len(jobs)
-        adaptive["salary_disclosure_rate"]= round(salary_disclosure_rate, 3)
-        state["adaptive_params"]          = adaptive
-        state["last_yield"]               = len(jobs)
-
-        return {"quality": quality, "notes": notes, "yield": len(jobs), "pruned_this_run": newly_pruned}
-
-    # ── OUTPUT ────────────────────────────────────────────────────────────────
-
-    async def output(
-        self,
-        result: dict[str, Any],
-        reflection: dict[str, Any],
-    ) -> dict[str, Any]:
+    async def output(self, result: dict[str, Any], reflection: dict[str, Any]) -> dict[str, Any]:
         return {
-            "jobs":       result.get("jobs", []),
-            "source":     self.source_name,
-            "yield":      reflection.get("yield", 0),
-            "quality":    reflection.get("quality", "unknown"),
+            "jobs":    result.get("jobs", []),
+            "source":  "adzuna",
+            "yield":   reflection.get("yield", 0),
+            "quality": reflection.get("quality", "unknown"),
         }
-
-    @property
-    def source_name(self) -> str:
-        return "adzuna"

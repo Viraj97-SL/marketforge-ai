@@ -14,6 +14,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.connectors.places import city_of, is_outside_uk
 from marketforge.memory.postgres import get_sync_engine
 
 logger = structlog.get_logger(__name__)
@@ -594,8 +595,7 @@ class GeographicDistributionAgent(DeepAgent):
     Normalises location strings → canonical UK cities/regions.
     Computes job density, remote ratios, and salary premium by location.
 
-    plan():    Loads the city normalisation map from adaptive_params["city_map"].
-               Adds new city variants seen in the previous run.
+    plan():    Sets the week to analyse.
 
     execute(): SQL aggregation with Python-side normalisation. Detects
                geographic concentration changes by comparing this week's
@@ -609,32 +609,16 @@ class GeographicDistributionAgent(DeepAgent):
     agent_id   = "geographic_distribution_v1"
     department = "market_analysis"
 
-    # Canonical city normalisation map (seed — agent extends this)
-    _CITY_MAP = {
-        "london": "London", "city of london": "London", "greater london": "London",
-        "manchester": "Manchester", "salford": "Manchester",
-        "edinburgh": "Edinburgh", "glasgow": "Glasgow",
-        "cambridge": "Cambridge", "oxford": "Oxford",
-        "bristol": "Bristol", "birmingham": "Birmingham",
-        "leeds": "Leeds", "sheffield": "Sheffield",
-        "remote": "Remote", "uk remote": "Remote", "remote uk": "Remote",
-        "hybrid": "Hybrid", "home working": "Remote",
-        "reading": "Reading", "guildford": "Guildford", "brighton": "Brighton",
-    }
-
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         adaptive  = state.get("adaptive_params", {})
-        city_map  = {**self._CITY_MAP, **adaptive.get("learned_city_map", {})}
         return {
             "week_start": context.get("week_start"),
-            "city_map":   city_map,
             "adaptive":   adaptive,
         }
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         from sqlalchemy import text
         week     = plan["week_start"]
-        city_map = plan["city_map"]
         engine   = _engine()
 
         with engine.connect() as conn:
@@ -651,18 +635,15 @@ class GeographicDistributionAgent(DeepAgent):
         for location, work_model, cnt in rows:
             if not location:
                 continue
-            loc_lower = location.lower().strip()
-            canonical = city_map.get(loc_lower)
-            if not canonical:
-                # Try partial match
-                for pattern, canon in city_map.items():
-                    if pattern in loc_lower:
-                        canonical = canon
-                        break
+            if is_outside_uk(location):
+                continue
+            canonical = city_of(location)
+            if not canonical and "remote" in location.lower():
+                canonical = "Remote"
             if canonical:
                 city_counts[canonical] = city_counts.get(canonical, 0) + cnt
             else:
-                unresolved.add(loc_lower[:50])
+                unresolved.add(location[:50])
                 city_counts["Other"] = city_counts.get("Other", 0) + cnt
 
         return {

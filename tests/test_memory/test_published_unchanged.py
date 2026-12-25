@@ -1,0 +1,66 @@
+"""SPEC-004 G3, rollout step 1: this release records more and publishes the same."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from sqlalchemy import Engine, text
+
+from marketforge.agents.market_analysis import lead_agent as analysis
+from marketforge.memory import backfill
+from tests.test_memory import published_scenario as scenario
+
+Db = tuple[Engine, str]
+
+
+@pytest.fixture
+def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
+    """The scenario of published_scenario.py, collected into an empty database."""
+    engine, prefix = db
+    monkeypatch.setattr(analysis, "get_sync_engine", lambda: engine)
+    with engine.begin() as conn:
+        for table in (*scenario.TABLES, "job_sources", "job_weeks", "backfill_log"):
+            conn.execute(text(f"DELETE FROM {prefix}{table}"))
+    scenario.collect(engine, prefix)
+    return db
+
+
+def test_everything_published_is_the_same_as_before(week: Db) -> None:
+    before = json.loads(scenario.GOLDEN.read_text())
+    scenario.analyse()
+    assert scenario.published(*week) == before
+
+
+def test_the_backfill_and_its_undo_publish_the_same_too(week: Db) -> None:
+    engine, prefix = week
+    with engine.begin() as conn:  # as if the last release had stored everything
+        for table in ("job_sources", "job_weeks"):
+            conn.execute(text(f"DELETE FROM {prefix}{table}"))
+        conn.execute(
+            text(
+                f"UPDATE {prefix}jobs SET first_seen_at = NULL, first_seen_basis = NULL,"
+                " salary_basis = NULL"
+            )
+        )
+    before = json.loads(scenario.GOLDEN.read_text())
+    assert backfill.run(engine, "b").changes["jobs: filled in"] == len(before["jobs"])
+    scenario.analyse()
+    assert scenario.published(*week) == before
+    undone, kept = backfill.Writer(engine).undo("b")
+    assert (undone > 0, kept) == (True, 0)
+    scenario.analyse()
+    assert scenario.published(*week) == before
+
+
+def test_the_new_records_do_see_the_difference(week: Db) -> None:
+    """The scenario would prove nothing if the two methods agreed on it."""
+    engine, prefix = week
+    with engine.connect() as conn:
+        bases = {
+            row[0]: row[1]
+            for row in conn.execute(
+                text(f"SELECT salary_basis, COUNT(*) FROM {prefix}jobs GROUP BY salary_basis")
+            )
+        }
+    assert min(bases[b] for b in ("source_field", "advert_text", "estimated", "unverified")) > 0
