@@ -2,20 +2,37 @@
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
+from typing import Any
+
 import pytest
+import structlog
 from sqlalchemy import Engine, text
-from structlog.testing import capture_logs
+from structlog.testing import LogCapture
 
 from marketforge.connectors.ats import BOARDS, Board
+from marketforge.memory import company_boards
 from marketforge.memory import postgres as pg
 from marketforge.memory.company_boards import active_boards
 
 Db = tuple[Engine, str]
+Logs = list[MutableMapping[str, Any]]
 CODE_LIST = (
     Board("greenhouse", "cleo", "Cleo"),
     Board("ashby", "cleo-2", "Cleo"),
     Board("lever", "bank", "Bank", is_startup=False),
 )
+
+
+@pytest.fixture
+def logs(monkeypatch: pytest.MonkeyPatch) -> Logs:
+    """Log entries. capture_logs() misses them once another test has set up logging."""
+    capture = LogCapture()
+    logger = structlog.wrap_logger(
+        None, processors=[capture], wrapper_class=structlog.make_filtering_bound_logger(0)
+    )
+    monkeypatch.setattr(company_boards, "logger", logger)
+    return capture.entries
 
 
 def run(db: Db, sql: str) -> None:
@@ -71,12 +88,11 @@ def test_board_added_to_the_table_is_used_without_a_code_change(db: Db) -> None:
     assert active_boards(CODE_LIST) == (*CODE_LIST, Board("workable", "new-1", "New"))
 
 
-def test_unusable_row_is_skipped_with_a_warning(db: Db) -> None:
+def test_unusable_row_is_skipped_with_a_warning(db: Db, logs: Logs) -> None:
     active_boards(CODE_LIST)
     run(db, "INSERT INTO {t} (platform, name, company) VALUES ('workable', '../x', 'Bad')")
     run(db, "INSERT INTO {t} (platform, name, company) VALUES ('workday', 'x', 'Bad')")
-    with capture_logs() as logs:
-        assert active_boards(CODE_LIST) == CODE_LIST
+    assert active_boards(CODE_LIST) == CODE_LIST
     assert [e["event"] for e in logs].count("company_boards.row_skipped") == 2
 
 
@@ -86,10 +102,9 @@ def test_all_boards_paused_is_respected(db: Db) -> None:
     assert active_boards(CODE_LIST) == ()
 
 
-def test_missing_table_falls_back_to_the_code_list(db: Db) -> None:
+def test_missing_table_falls_back_to_the_code_list(db: Db, logs: Logs) -> None:
     run(db, "DROP TABLE {t}")
-    with capture_logs() as logs:
-        assert active_boards(CODE_LIST) == CODE_LIST
+    assert active_boards(CODE_LIST) == CODE_LIST
     warnings = [e for e in logs if e["log_level"] == "warning"]
     assert "company_boards.unreadable" in {e["event"] for e in warnings}
 
