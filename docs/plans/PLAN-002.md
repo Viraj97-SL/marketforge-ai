@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed, waiting for owner approval |
+| Status | Approved (2026-12-25) |
 | Spec | [SPEC-002](../specs/SPEC-002-safety-net.md) (approved 2026-12-25) |
 
 ## Facts that shape this plan
