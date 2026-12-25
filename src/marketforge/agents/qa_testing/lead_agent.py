@@ -11,12 +11,12 @@ QALeadAgent orchestrates:
 from __future__ import annotations
 
 import json
-import re
 from typing import Any
 
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.llm.replies import OutputEvaluation, ReportEvaluation, parse_reply
 from marketforge.utils.cost_tracker import CostTracker
 
 logger = structlog.get_logger(__name__)
@@ -43,6 +43,9 @@ JSON schema:
 }
 
 pass = true if overall >= 7.5. List specific corrections for any criterion scoring < 7."""
+
+
+_NOT_EVALUATED = "The quality check gave no usable answer. Run it again."
 
 
 class DataIntegrityAgent(DeepAgent):
@@ -293,30 +296,22 @@ class ReportQualityAgent(DeepAgent):
             HumanMessage(content=user_msg),
         ])
 
-        raw = response_text(response)
-        if "```" in raw:
-            raw = re.sub(r"```(?:json)?", "", raw).strip().rstrip("`")
+        evaluation = parse_reply(response_text(response), ReportEvaluation)
+        if evaluation is None:
+            # Not evaluated is not a pass
+            logger.warning(f"{self.agent_id}.reply_discarded")
+            return {"passed": False, "score": 0.0, "scores": {}, "corrections": [_NOT_EVALUATED]}
 
-        try:
-            evaluation = json.loads(raw)
-        except json.JSONDecodeError:
-            logger.warning(f"{self.agent_id}.parse_error", raw=raw[:200])
-            evaluation = {"scores": {}, "overall": 8.0, "pass": True, "corrections": []}
-
-        overall = evaluation.get("overall") or (
-            sum(evaluation.get("scores", {}).values()) / max(len(evaluation.get("scores", {})), 1)
-        )
-        passed = float(overall) >= threshold
-
+        passed = evaluation.overall >= threshold
         logger.info(
             f"{self.agent_id}.execute.done",
-            overall=round(float(overall), 2), passed=passed,
+            overall=round(evaluation.overall, 2), passed=passed,
         )
         return {
             "passed":      passed,
-            "score":       round(float(overall), 2),
-            "scores":      evaluation.get("scores", {}),
-            "corrections": evaluation.get("corrections", []),
+            "score":       round(evaluation.overall, 2),
+            "scores":      evaluation.scores.model_dump(),
+            "corrections": evaluation.corrections,
         }
 
     async def reflect(
@@ -346,12 +341,12 @@ class ReportQualityAgent(DeepAgent):
         return {
             "quality":   "good" if result.get("passed") else "warning",
             "score":     result.get("score", 0),
-            "passed":    result.get("passed", True),
+            "passed":    result.get("passed", False),
         }
 
     async def output(self, result: dict[str, Any], reflection: dict[str, Any]) -> dict[str, Any]:
         return {
-            "report_passed":  result.get("passed", True),
+            "report_passed":  result.get("passed", False),
             "report_score":   result.get("score", 0),
             "corrections":    result.get("corrections", []),
             "report_final":   result.get("report_draft", ""),   # unchanged — corrections for writer
@@ -389,14 +384,14 @@ class LLMOutputValidatorAgent(DeepAgent):
 Evaluate this LLM output for quality issues. Return ONLY valid JSON, no markdown.
 
 Schema:
-{
+{{
   "factual_grounding": 0-10,
   "no_hallucinated_stats": 0-10,
   "schema_compliant": 0-10,
   "confidence_calibration": 0-10,
   "overall": 0-10,
   "issues": []
-}
+}}
 
 Agent: {agent_name}
 Output to evaluate:
@@ -444,22 +439,22 @@ Flag any claims that appear invented or unverifiable. Score 0 for hallucinated s
                 agent_name=agent_name,
                 output_text=output_text[:1500],
             )
+            evaluation = None
             try:
                 resp = await llm.ainvoke([HumanMessage(content=prompt)])
-                raw  = response_text(resp)
-                if "```" in raw:
-                    raw = re.sub(r"```(?:json)?", "", raw).strip().rstrip("`")
-                evaluation = json.loads(raw)
-                score = float(evaluation.get("overall", 8.0))
-                scores.append(score)
-                if score < 6.0 or evaluation.get("issues"):
-                    flagged.append({
-                        "agent_name": agent_name,
-                        "score":      round(score, 1),
-                        "issues":     evaluation.get("issues", []),
-                    })
+                evaluation = parse_reply(response_text(resp), OutputEvaluation)
             except Exception as exc:
-                logger.warning(f"{self.agent_id}.validation_error", error=str(exc))
+                logger.warning(f"{self.agent_id}.validation_error", error_type=type(exc).__name__)
+            if evaluation is None:
+                # Not evaluated is not a pass
+                evaluation = OutputEvaluation(overall=0.0, issues=[_NOT_EVALUATED])
+            scores.append(evaluation.overall)
+            if evaluation.overall < 6.0 or evaluation.issues:
+                flagged.append({
+                    "agent_name": agent_name,
+                    "score":      round(evaluation.overall, 1),
+                    "issues":     evaluation.issues,
+                })
 
         pass_rate = (len(scores) - len(flagged)) / max(len(scores), 1)
         logger.info(
@@ -872,7 +867,7 @@ class QALeadAgent(DeepAgent):
         quality = "good"
         if result.get("block_downstream"):
             quality = "poor"
-        elif not result.get("report_passed", True):
+        elif not result.get("report_passed", plan.get("mode") != "report_review"):
             quality = "warning"
         elif result.get("models_needing_retrain"):
             quality = "warning"

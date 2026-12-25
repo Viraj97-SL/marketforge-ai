@@ -144,7 +144,7 @@ def _scan_docx(data: bytes, file_hash: str) -> str | None:
         logger.warning("cv.scan.bad_zip", hash=file_hash[:16])
         return "docx_corrupt"
     except Exception as exc:
-        logger.warning("cv.scan.docx_error", hash=file_hash[:16], error=str(exc))
+        logger.warning("cv.scan.docx_error", hash=file_hash[:16], error_type=type(exc).__name__)
         return "docx_parse_error"
 
     return None

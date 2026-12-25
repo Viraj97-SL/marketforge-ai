@@ -155,8 +155,8 @@ class arXivMonitorAgent(DeepAgent):
         """Use Gemini Flash to generate structured summary cards."""
         try:
             from marketforge.llm import make_llm, response_text
+            from marketforge.llm.replies import PaperCard, parse_reply
             from langchain_core.messages import HumanMessage
-            import json as _json
 
             llm = make_llm("fast", agent_name=self.agent_id, department=self.department)
             summaries = []
@@ -174,14 +174,14 @@ Return JSON with exactly these keys:
 - uk_market_relevance: float 0-1 (relevance to UK AI/ML job market)"""
 
                 resp = llm.invoke([HumanMessage(content=prompt)])
-                raw  = response_text(resp).replace("```json","").replace("```","")
-                try:
-                    card = _json.loads(raw)
-                    card["arxiv_id"] = paper["arxiv_id"]
-                    card["title"]    = paper["title"]
-                    summaries.append(card)
-                except Exception:
-                    pass
+                card = parse_reply(response_text(resp), PaperCard)
+                if card is None:
+                    # Without a card the paper keeps its title as summary
+                    logger.warning("arxiv.summary_card.discarded", arxiv_id=paper["arxiv_id"])
+                    continue
+                summaries.append({
+                    **card.model_dump(), "arxiv_id": paper["arxiv_id"], "title": paper["title"],
+                })
             return summaries
         except Exception as exc:
             logger.warning("arxiv.summary_cards.error", error=str(exc))

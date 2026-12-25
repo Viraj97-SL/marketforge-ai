@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import re
 from collections.abc import Callable
 from datetime import date, datetime
@@ -14,6 +13,7 @@ from marketforge.connectors.ats.companies import Board
 from marketforge.models.job import RawJob
 from marketforge.models.pay import SourcePay
 from marketforge.nlp.taxonomy import classify_role, detect_sponsorship, extract_salary
+from marketforge.utils.visible_text import remove_invisible
 
 logger = structlog.get_logger(__name__)
 
@@ -38,12 +38,6 @@ class Pay(NamedTuple):
     low: float | None = None
     high: float | None = None
     currency: str = "GBP"
-
-
-def plain(markup: str) -> str:
-    """HTML to text. Greenhouse escapes its HTML once more, hence unescape first."""
-    text = re.sub(r"<[^>]+>", " ", html.unescape(markup or ""))
-    return re.sub(r"[ \t\xa0]+", " ", html.unescape(text)).strip()
 
 
 def iso_date(value: Any) -> date | None:
@@ -90,6 +84,7 @@ def build(
     pay: Pay,
     raw_pay: Any = None,
 ) -> RawJob:
+    description = remove_invisible(description)
     source_pay = _source_pay(pay, raw_pay)
     if pay.low is None and pay.high is None:
         pay = salary_in_text(description)

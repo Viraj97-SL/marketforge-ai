@@ -20,6 +20,7 @@ from marketforge.agents.data_collection.company_sites import add_websites, tavil
 from marketforge.config.settings import settings
 from marketforge.connectors.ats import BOARDS, Board, has_board
 from marketforge.memory.company_boards import Check, CompanyBoardStore, active_boards
+from marketforge.memory.scrape_recipes import RecipeStore
 
 logger = structlog.get_logger(__name__)
 
@@ -27,10 +28,16 @@ LOST_PER_RUN = 5
 
 
 def save_findings(findings: Sequence[Finding]) -> list[Board]:
-    """Store every match. Returns the boards that will now be read, and logs each one."""
-    store = CompanyBoardStore()
+    """
+    Store every match. Returns the boards that will now be read, and logs each one.
+
+    A company without a board is queued for the AI scraper, which may be switched off.
+    """
+    store, pages = CompanyBoardStore(), RecipeStore()
     added = []
     for finding in findings:
+        if finding.status == "not_found" and finding.careers_page:
+            pages.add_site(finding.site.company, finding.careers_page)
         for board, accepted, evidence in finding.matches:
             changed = store.save_match(
                 board, accepted=accepted, evidence=evidence, website=finding.site.website

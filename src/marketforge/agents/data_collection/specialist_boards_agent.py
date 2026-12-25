@@ -30,6 +30,7 @@ from marketforge.config.settings import settings
 from marketforge.connectors.ids import stable_job_id
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import detect_salary_currency, extract_salary, is_ai_ml_relevant
+from marketforge.utils.visible_text import element_text, visible_strings
 
 logger = structlog.get_logger(__name__)
 
@@ -69,6 +70,10 @@ _HEADERS = {
     "Accept":          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-GB,en;q=0.9",
 }
+
+def _joined(element: Any) -> str:
+    return "".join(part.strip() for part in visible_strings(element))
+
 
 class SpecialistBoardsDeepAgent(DeepAgent):
     """
@@ -199,7 +204,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
         for card in job_cards[:30]:
             # Title: first heading or strong element
             title_el = (card.find(["h2", "h3", "h4"]) or card.find("strong"))
-            title    = title_el.get_text(strip=True) if title_el else ""
+            title    = _joined(title_el) if title_el else ""
             if not title or len(title) < 5:
                 continue
 
@@ -214,11 +219,11 @@ class SpecialistBoardsDeepAgent(DeepAgent):
 
             # Company
             company_el = card.find(attrs={"class": re.compile(r"company|employer", re.I)})
-            company    = company_el.get_text(strip=True) if company_el else "Unknown"
+            company    = _joined(company_el) if company_el else "Unknown"
 
             # Location
             loc_el  = card.find(attrs={"class": re.compile(r"location|loc", re.I)})
-            location= loc_el.get_text(strip=True) if loc_el else "UK"
+            location= _joined(loc_el) if loc_el else "UK"
 
             # Salary
             sal_el  = card.find(attrs={"class": re.compile(r"salary|pay|compensation", re.I)})
@@ -227,7 +232,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
 
             # Description snippet
             desc_el = card.find(attrs={"class": re.compile(r"desc|summary|snippet", re.I)})
-            desc    = desc_el.get_text(strip=True) if desc_el else title
+            desc    = " ".join(element_text(desc_el).split()) if desc_el else title
 
             jobs.append(RawJob(
                 job_id=stable_job_id("sb", href),
@@ -242,7 +247,7 @@ class SpecialistBoardsDeepAgent(DeepAgent):
         # Fallback: link-text scan if no cards found
         if not jobs:
             for a in soup.find_all("a", href=True):
-                text = a.get_text(strip=True)
+                text = _joined(a)
                 href = a["href"]
                 if not text or len(text) < 8 or len(text) > 100:
                     continue

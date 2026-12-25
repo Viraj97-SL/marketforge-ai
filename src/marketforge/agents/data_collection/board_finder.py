@@ -26,6 +26,8 @@ from marketforge.connectors.ats.confirm import Feed, confirm_url, read_feed
 from marketforge.connectors.board_links import careers_links, find_boards, same_site, site_domain
 from marketforge.connectors.company_names import compare, compare_board_name
 from marketforge.connectors.page_fetcher import ROBOTS_REASONS, Page, PageFetchError
+from marketforge.connectors.page_kind import job_like, page_kind
+from marketforge.connectors.recipes import clean
 from marketforge.connectors.robots import polite_fetcher
 
 logger = structlog.get_logger(__name__)
@@ -33,6 +35,7 @@ logger = structlog.get_logger(__name__)
 MAX_PAGES = 5  # per company
 MAX_FEEDS = 5  # per company; an investor's page can link to dozens
 _CONCURRENCY = 8  # companies at once; each host still gets one request at a time
+_MAX_CHARS = 2_000_000  # a larger page is not looked at for jobs
 _USUAL_PATHS = ("/careers", "/jobs")  # tried when the home page has no careers link
 
 Fetch = Callable[[str], Awaitable[Page]]
@@ -60,6 +63,9 @@ class Finding:
     matches: tuple[Match, ...] = ()
     reason: str = ""
     pages: tuple[str, ...] = ()  # the company pages that were read
+    # Without a board: the company's own page that seems to list its jobs.
+    careers_page: str = ""
+    needs_browser: bool = False  # that page is built by JavaScript
 
 
 @dataclass
@@ -90,6 +96,19 @@ def judge(site: CompanySite, board: Board, feed: Feed, only_board: bool) -> tupl
     return True, named
 
 
+def _careers_page(visit: _Visit) -> tuple[str, bool]:
+    """(address, needs a browser) of the page with the most job titles after the home page."""
+    if len(visit.pages) < 2:
+        return "", False
+    domain = site_domain(visit.pages[0].url)
+    own = [p for p in visit.pages[1:] if same_site(p.url, domain) and len(p.text) <= _MAX_CHARS]
+    cleaned = [(page, clean(page.text, page.url)) for page in own]
+    if not cleaned:
+        return "", False
+    page, shown = max(cleaned, key=lambda item: job_like(item[1]))
+    return page.url, page_kind(page.text, shown) == "needs_browser"
+
+
 class BoardFinder:
     def __init__(self, fetch: Fetch | None = None) -> None:
         self._fetch = fetch or polite_fetcher().get
@@ -100,12 +119,15 @@ class BoardFinder:
         visit = _Visit()
         await self._read_site(site, visit)
         matches = await self._confirm(site, visit)
+        careers_page, needs_browser = ("", False) if matches else _careers_page(visit)
         return Finding(
             site,
             self._status(matches, visit),
             matches,
             "; ".join([*visit.refused, *visit.failed, *visit.notes]),
             tuple(page.url for page in visit.pages),
+            careers_page,
+            needs_browser,
         )
 
     @staticmethod

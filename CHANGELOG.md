@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Every API route has a declared rate limit and access rule in `marketforge.web.policy`, and a test fails for a route without one. Limits are settings (`API_RATE_*`). New limits: jobs 60 a minute, health 60 a minute, metrics 10 a minute, career analysis 20 a day. (SPEC-005)
+- `X-Request-ID` on every API reply, and the same ID in the logs. (SPEC-005)
+- `IP_HASH_KEY` and the `API_*` settings described in the README. (SPEC-005)
+- AI-assisted scraper for company careers pages without a job feed, off by default. A model writes a small recipe of CSS selectors once, and ordinary code reads the jobs with it. A job that cannot be found on the page goes to `market.quarantined_jobs`. Settings: `AI_SCRAPER_ENABLED`, `AI_SCRAPER_REPORT_ONLY` (on by default) and `AI_SCRAPER_RUN_CAP_USD` ($0.50). (SPEC-003)
+- `needs_browser` outcome for pages whose jobs are loaded by JavaScript, so that they are not reported as empty. `find_boards` counts them. (SPEC-003)
 - Job-board finder. It reads a company's website, detects a supported job system, and accepts the board only when its feed answers and the company name matches. Doubtful matches wait as `pending` in `market.company_boards`. Startups from funding news go through it. `BOARD_FINDER_ENABLED=false` switches it off. (SPEC-003)
 - A board that is gone (404) on at least 4 checks over 14 days is marked `lost`, and the finder looks for a new one. Other errors, such as 503, do not count. (SPEC-003)
 - Command to look up a list of companies: `python -m marketforge.agents.data_collection.find_boards`. It stores nothing without `--save`. (SPEC-003)
@@ -32,6 +37,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Model check in `docs/evals/`. (SPEC-001)
 
 ### Changed
+- API errors have one form: `detail` (a fixed message), `code` and `request_id`. Rate-limit replies are JSON and have `Retry-After`. (SPEC-005)
+- `POST /career/analyse` allows 5 requests a minute instead of 10. (SPEC-005)
+- CV files are limited to 20 pages and are read in a separate process, with at most 15 seconds and 512 MB. The CV rate limit is applied before the upload is read. (SPEC-005)
+- API filters accept only listed values where a list exists, and other text has a length limit. `page` goes up to 500. API queries on PostgreSQL stop after 5 seconds. (SPEC-005)
+- `/metrics` answers 404 unless `METRICS_TOKEN` is set and sent. `/openapi.json` is off in production. (SPEC-005)
+- The health result is reused for 10 seconds. (SPEC-005)
+- LangSmith tracing is always off in the API process. (SPEC-005)
+- Career and CV replies, and all errors, are sent with `Cache-Control: no-store`. (SPEC-005)
+- The security log stores keyed hashes instead of client addresses and keeps rows for 30 days. Addresses already stored are hashed when the API starts. (SPEC-005)
+- API and CV logs hold the type of an error, not its message. Log redaction also covers `app_id` and `app_key`. (SPEC-005)
+- Model replies for skills, paper summaries and quality checks must match a schema. Other replies are discarded and not cached, and a quality check without a usable answer counts as failed. (SPEC-005)
+- Adverts are stored as visible text: hidden page elements, comments and invisible characters are left out. (SPEC-005)
+- The Docker image runs as a non-root user, its base image is pinned by digest, and a failed model download or bootstrap fails the build. (SPEC-005)
 - A company whose job board we read is no longer crawled as well. The crawl list goes from 35 pages to 4: 29 companies have a board, and the pages of Conjecture and Humanloop are gone. (SPEC-003)
 - CI no longer uploads coverage to Codecov, which always failed. The job summary shows the total and what it leaves out. (SPEC-002)
 - `POST /career/analyse` accepts only `junior`, `mid`, `senior` or `lead` as `experience_level`, and skills of up to 100 characters. Request bodies are limited to 64 KB, or 6 MB for CV uploads. (SPEC-005)
@@ -43,6 +61,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- `scripts/bootstrap.py` fills the skill taxonomy on PostgreSQL, where it inserted nothing, and exits with 1 when the database or the taxonomy is not ready. (SPEC-005)
+- The quality check of model outputs runs again; its prompt could not be built. (SPEC-005)
 - Startup adds every missing table, column and index on SQLite and PostgreSQL, and stops with an error that names what it could not add. Before, failures were hidden, and on SQLite no column was ever added. (SPEC-004)
 - `/health` no longer takes a failed ingest or a retraining run as fresh data. (SPEC-006)
 - The career agent no longer states a made-up £65,000 median and 12% sponsorship rate when there is no market data. Missing figures are given to the model as "not available". (SPEC-007)

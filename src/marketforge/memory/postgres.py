@@ -24,6 +24,7 @@ from sqlalchemy.pool import NullPool, StaticPool
 from marketforge.config.settings import settings
 from marketforge.memory.columns import ensure_board_columns
 from marketforge.memory.migrations import migrate
+from marketforge.memory.scraper_tables import ensure_scraper_tables
 from marketforge.nlp.pay import job_pay, stored_basis
 
 logger = structlog.get_logger(__name__)
@@ -574,6 +575,7 @@ def init_database() -> None:
     engine = get_sync_engine()
     migrate(engine, _DDL)
     ensure_board_columns(engine)
+    ensure_scraper_tables(engine)
     asked = settings.pipeline.postings_method
     if asked != 1:
         logger.warning(

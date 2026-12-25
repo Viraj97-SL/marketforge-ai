@@ -25,14 +25,15 @@ logger = structlog.get_logger(__name__)
 
 def _listed_separately(first: RawJob, second: RawJob) -> bool:
     """
-    True for two differently titled postings on a company's own board.
+    True for two differently titled postings on a company's own board or page.
 
     Near-duplicate checks exist for adverts copied between job sites. A company
     listing "Research Engineer - Robotics" and "Research Engineer - Space" has
     two vacancies, and the similarity checks used to drop one of them.
     """
     return (
-        first.source == second.source == "ats_direct"
+        first.source == second.source
+        and first.source in ("ats_direct", "ai_scraper")
         and first.title.lower().strip() != second.title.lower().strip()
     )
 

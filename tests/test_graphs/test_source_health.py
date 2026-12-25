@@ -139,6 +139,7 @@ class TestAdzunaSwitch:
     def test_setting_controls_it(self, monkeypatch):
         from marketforge.config.settings import settings
 
+        monkeypatch.setattr(settings.sources, "ai_scraper_enabled", True)
         monkeypatch.setattr(settings.sources, "adzuna_enabled", False)
         assert sh.switched_off_sources() == {"adzuna"}
 

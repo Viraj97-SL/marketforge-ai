@@ -18,8 +18,8 @@ os.environ.setdefault("LOG_LEVEL",         "WARNING")
 import json
 import pytest
 from datetime import date, datetime, timedelta
+from fastapi.testclient import TestClient
 from sqlalchemy import text
-from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module")
@@ -218,10 +218,15 @@ class TestMarketSkillsEndpoint:
         data = client.get("/api/v1/market/skills").json()
         assert isinstance(data["top_skills"], (dict, list))
 
-    def test_skills_unknown_role_falls_back_to_all(self, client):
-        resp = client.get("/api/v1/market/skills?role_category=unknown_role_xyz")
+    def test_skills_role_without_data_falls_back_to_all(self, client):
+        resp = client.get("/api/v1/market/skills?role_category=nlp_engineer")
         # Should fall back to 'all' snapshot, not 404
         assert resp.status_code == 200
+        assert resp.json()["rising_skills"] == ["LangGraph", "RAG"]
+
+    def test_skills_unknown_role_is_refused(self, client: TestClient) -> None:
+        resp = client.get("/api/v1/market/skills?role_category=unknown_role_xyz")
+        assert resp.status_code == 422
 
 
 # ── /api/v1/market/salary ──────────────────────────────────────────────────────
@@ -295,7 +300,7 @@ class TestSalaryFilteredEndpointIntegrity:
                       (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max,
                        role_category, experience_level, work_model, source, description)
                     VALUES (:jid, :jid, 'test_run', 'Test Role', 'TestCo', 'Remote', :sal, :sal,
-                            'test_currency_iqr', 'mid', 'remote', 'test', 'test')
+                            'ai_safety_researcher', 'mid', 'remote', 'test', 'test')
                 """), {"jid": f"iqr_clean_{i}", "sal": mid})
             # 2 USD rows — must be excluded by the currency filter even
             # though they'd otherwise pass every bound/IQR check.
@@ -305,7 +310,7 @@ class TestSalaryFilteredEndpointIntegrity:
                       (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max,
                        role_category, experience_level, work_model, salary_currency, source, description)
                     VALUES (:jid, :jid, 'test_run', 'Test Role', 'TestCo', 'Remote', 220000, 220000,
-                            'test_currency_iqr', 'mid', 'remote', 'USD', 'test', 'test')
+                            'ai_safety_researcher', 'mid', 'remote', 'USD', 'test', 'test')
                 """), {"jid": f"iqr_usd_{i}"})
             # 1 extreme GBP outlier — a day-rate-style mis-parse stand-in,
             # must be excluded by the bound/IQR layer.
@@ -314,14 +319,14 @@ class TestSalaryFilteredEndpointIntegrity:
                   (job_id, dedup_hash, run_id, title, company, location, salary_min, salary_max,
                    role_category, experience_level, work_model, source, description)
                 VALUES ('iqr_outlier', 'iqr_outlier', 'test_run', 'Test Role', 'TestCo', 'Remote', 1000000, 1000000,
-                        'test_currency_iqr', 'mid', 'remote', 'test', 'test')
+                        'ai_safety_researcher', 'mid', 'remote', 'test', 'test')
             """))
             conn.commit()
         return populated_db
 
     def test_excludes_non_gbp_and_outlier_from_sample(self, client):
         resp = client.get(
-            "/api/v1/market/salary?role_category=test_currency_iqr&experience_level=mid"
+            "/api/v1/market/salary?role_category=ai_safety_researcher&experience_level=mid"
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -335,7 +340,7 @@ class TestSalaryFilteredEndpointIntegrity:
         # 'onsite' should find nothing from this segment (404, not a
         # crash, and not a silent fallback to the unfiltered sample).
         resp = client.get(
-            "/api/v1/market/salary?role_category=test_currency_iqr&work_model=onsite"
+            "/api/v1/market/salary?role_category=ai_safety_researcher&work_model=onsite"
         )
         assert resp.status_code == 404
 
@@ -383,9 +388,16 @@ class TestCareerAnalyseSecurityGate:
 # ── /metrics (Prometheus) ─────────────────────────────────────────────────────
 
 class TestMetricsEndpoint:
-    def test_metrics_returns_200(self, client):
-        resp = client.get("/metrics")
+    def test_metrics_returns_200_with_the_token(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from marketforge.config.settings import settings
+        monkeypatch.setattr(settings.api, "metrics_token", "test-token")
+        resp = client.get("/metrics", headers={"Authorization": "Bearer test-token"})
         assert resp.status_code == 200
+
+    def test_metrics_returns_404_without_a_token(self, client: TestClient) -> None:
+        assert client.get("/metrics").status_code == 404
 
 
 # ── Security headers ──────────────────────────────────────────────────────────

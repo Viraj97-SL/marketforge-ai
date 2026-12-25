@@ -12,11 +12,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from marketforge.connectors.ats.common import Pay, build, iso_date, plain
+from marketforge.connectors.ats.common import Pay, build, iso_date
 from marketforge.connectors.ats.companies import Board
 from marketforge.connectors.uk_location import Place, uk_location
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import is_ai_ml_title
+from marketforge.utils.visible_text import visible_text
 
 _POSTINGS = "https://api.smartrecruiters.com/v1/companies/{name}/postings"
 _SAFE_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")  # it becomes part of a URL
@@ -73,7 +74,7 @@ def parse(listing: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"sr_{listing['id']}",
         title=title,
         location=location,
-        description=plain(text),
+        description=visible_text(text),
         url=detail["postingUrl"],
         work_model=_work_model(listing),
         posted=iso_date(listing.get("releasedDate")),

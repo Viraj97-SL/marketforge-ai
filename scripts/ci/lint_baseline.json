@@ -284,7 +284,7 @@
     "unformatted": 1
   },
   "src/marketforge/nlp/taxonomy.py": {
-    "E501": 120,
+    "E501": 119,
     "F401": 3,
     "I001": 1,
     "unformatted": 1
@@ -338,8 +338,8 @@
     "unformatted": 1
   },
   "tests/test_api.py": {
-    "ANN001": 50,
-    "ANN201": 50,
+    "ANN001": 49,
+    "ANN201": 49,
     "E501": 9,
     "I001": 3,
     "unformatted": 1

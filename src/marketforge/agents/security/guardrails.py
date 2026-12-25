@@ -18,6 +18,7 @@ import structlog
 
 from marketforge.agents.base import DeepAgent
 from marketforge.config.settings import settings
+from marketforge.utils.ip_hash import PREFIX, hash_ip
 
 logger = structlog.get_logger(__name__)
 
@@ -93,7 +94,7 @@ def _log_security_event(
     action: str,
     threat_score: float = 0.0,
 ) -> None:
-    """Write a security event to market.security_log."""
+    """Write a security event to market.security_log. The address is stored as a keyed hash."""
     input_hash = hashlib.sha256((input_text or "").encode()).hexdigest()[:16]
     try:
         from marketforge.memory.postgres import get_sync_engine
@@ -109,13 +110,13 @@ def _log_security_event(
                      detection_method, action_taken, threat_score, logged_at)
                 VALUES (:et, :sv, :ip, :ih, :dm, :at, :ts, :now)
             """), {
-                "et": event_type, "sv": severity, "ip": source_ip or "",
+                "et": event_type, "sv": severity, "ip": hash_ip(source_ip),
                 "ih": input_hash, "dm": detection_method, "at": action,
                 "ts": threat_score, "now": now,
             })
             conn.commit()
     except Exception as exc:
-        logger.warning("security_log.write_failed", error=str(exc))
+        logger.warning("security_log.write_failed", error_type=type(exc).__name__)
 
 
 # ── Public interface ──────────────────────────────────────────────────────────
@@ -284,8 +285,11 @@ class InputSanitisationAgent(DeepAgent):
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         adaptive    = state.get("adaptive_params", {})
         source_ip   = context.get("source_ip")
-        ip_risk     = adaptive.get("ip_risk_scores", {})
-        prior_score = ip_risk.get(source_ip, 0.0) if source_ip else 0.0
+        # This state is stored, so it is keyed by the hashed address
+        scores      = adaptive.get("ip_risk_scores", {})
+        ip_risk     = {ip: score for ip, score in scores.items() if ip.startswith(PREFIX)}
+        prior_score = ip_risk.get(hash_ip(source_ip), 0.0)
+        adaptive["ip_risk_scores"] = ip_risk
 
         # Lower threshold for IPs with prior suspicious activity
         threshold = 0.3 if prior_score > 0.5 else 0.5
@@ -316,7 +320,7 @@ class InputSanitisationAgent(DeepAgent):
     ) -> dict[str, Any]:
         vr       = result.get("validation_result")
         adaptive = plan.get("adaptive", {})
-        ip       = plan.get("source_ip")
+        ip       = hash_ip(plan.get("source_ip"))
 
         if vr and not vr.allowed and ip:
             # Update per-IP risk score

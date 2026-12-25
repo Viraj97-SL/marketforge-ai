@@ -20,6 +20,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.utils.ip_hash import hash_ip, rate_limit_id
 
 logger = structlog.get_logger(__name__)
 
@@ -96,7 +97,8 @@ class InputSanitisationAgent(DeepAgent):
         # Check IP throttle
         from marketforge.memory.redis_cache import RateLimiter
         limiter = RateLimiter()
-        ip_allowed = limiter.is_allowed(f"security:{source_ip}", limit=20, window_seconds=3600)
+        limit_key  = f"security:{rate_limit_id(source_ip)}"
+        ip_allowed = limiter.is_allowed(limit_key, limit=20, window_seconds=3600)
 
         return {
             "raw_input":  raw_input,
@@ -246,13 +248,13 @@ class InputSanitisationAgent(DeepAgent):
                     """), {
                         "et": "prompt_injection_attempt",
                         "sev": threat.get("severity", "medium"),
-                        "ip": source_ip, "ih": input_hash,
+                        "ip": hash_ip(source_ip), "ih": input_hash,
                         "dm": threat.get("method", "regex"),
                         "at": "rejected", "now": now,
                     })
                 conn.commit()
         except Exception as exc:
-            logger.warning("security.log_write_failed", error=str(exc))
+            logger.warning("security.log_write_failed", error_type=type(exc).__name__)
 
     async def output(self, result: dict[str, Any], reflection: dict[str, Any]) -> dict[str, Any]:
         return {

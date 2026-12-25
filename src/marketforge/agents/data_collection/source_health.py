@@ -24,8 +24,8 @@ from marketforge.connectors.page_fetcher import ROBOTS_REASONS, PageFetchError
 
 logger = structlog.get_logger(__name__)
 
-Status = Literal["ok", "empty", "partial", "blocked", "failed", "off"]
-FetchResult = Literal["ok", "blocked", "failed", "crashed"]
+Status = Literal["ok", "empty", "partial", "blocked", "failed", "off", "needs_browser"]
+FetchResult = Literal["ok", "blocked", "failed", "crashed", "needs_browser"]
 
 ZERO_RUNS_BEFORE_PAUSE = 3
 RETRY_AFTER = timedelta(days=6)  # under a week, so a weekly slot is not missed
@@ -89,6 +89,11 @@ def record_problem(detail: str) -> None:
     _record(Fetch("failed", detail))
 
 
+def record_needs_browser(label: str) -> None:
+    """Record a page whose jobs are loaded by JavaScript, so that we cannot see them."""
+    _record(Fetch("needs_browser", f"{label} needs_browser"))
+
+
 def record_error(exc: Exception, label: str) -> None:
     """Record an exception by type only: its text can hold a URL with an API key."""
     if isinstance(exc, httpx.HTTPStatusError):
@@ -128,13 +133,19 @@ def classify(job_count: int, fetches: list[Fetch]) -> Outcome:
         return Outcome("failed", reason)
     if job_count or len(bad) < len(fetches):
         return Outcome("partial", reason)
+    if all(f.result == "needs_browser" for f in bad):
+        return Outcome("needs_browser", reason)
     return Outcome("blocked" if any(f.result == "blocked" for f in bad) else "failed", reason)
 
 
 def switched_off_sources() -> frozenset[str]:
     from marketforge.config.settings import settings
 
-    return frozenset() if settings.sources.adzuna_enabled else frozenset({"adzuna"})
+    enabled = {
+        "adzuna": settings.sources.adzuna_enabled,
+        "ai_scraper": settings.sources.ai_scraper_enabled,
+    }
+    return frozenset(source for source, on in enabled.items() if not on)
 
 
 def _now(now: datetime | None) -> datetime:

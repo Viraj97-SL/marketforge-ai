@@ -19,6 +19,7 @@ from marketforge.config.settings import settings
 from marketforge.connectors.base import JobSourceConnector
 from marketforge.models.job import RawJob
 from marketforge.models.pay import SourcePay
+from marketforge.utils.visible_text import visible_text
 
 logger = structlog.get_logger(__name__)
 
@@ -126,7 +127,7 @@ class AdzunaConnector(JobSourceConnector):
     def _parse(self, r: dict) -> RawJob:
         from datetime import datetime
         loc   = r.get("location", {}).get("display_name", "UK")
-        desc  = r.get("description", "")
+        desc  = visible_text(r.get("description", ""))
         title = r.get("title", "").strip()
         combined = f"{title} {desc}".lower()
 

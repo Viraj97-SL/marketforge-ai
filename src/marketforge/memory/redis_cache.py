@@ -26,7 +26,7 @@ def _get_client():
         client.ping()
         return client
     except Exception as exc:
-        logger.warning("redis.unavailable", error=str(exc))
+        logger.warning("redis.unavailable", error_type=type(exc).__name__)
         return None
 
 
@@ -95,7 +95,7 @@ class LLMCache:
                 logger.debug("llm_cache.hit.postgres", key=cache_key[:12])
                 return json.loads(row[0])
         except Exception as exc:
-            logger.warning("llm_cache.pg_get.error", error=str(exc))
+            logger.warning("llm_cache.pg_get.error", error_type=type(exc).__name__)
         return None
 
     def _pg_set(self, cache_key: str, value: dict) -> None:
@@ -116,7 +116,7 @@ class LLMCache:
                 """), {"k": cache_key, "v": json.dumps(value), "exp": expires})
                 conn.commit()
         except Exception as exc:
-            logger.warning("llm_cache.pg_set.error", error=str(exc))
+            logger.warning("llm_cache.pg_set.error", error_type=type(exc).__name__)
 
 
 # ── Dedup Cache ───────────────────────────────────────────────────────────────
@@ -191,6 +191,7 @@ class RateLimiter:
     def is_allowed(
         self, key: str, limit: int, window_seconds: int, fail_closed: bool = False
     ) -> bool:
+        bucket = key.split(":")[0]   # the rest of the key names the caller
         r = get_redis()
         if r:
             try:
@@ -204,9 +205,11 @@ class RateLimiter:
                 _, count, *_ = pipe.execute()
                 return int(count) < limit
             except Exception as exc:
-                logger.warning("ratelimit.redis_error", key=key, error=str(exc))
+                logger.warning(
+                    "ratelimit.redis_error", bucket=bucket, error_type=type(exc).__name__
+                )
         if fail_closed and settings.is_production:
-            logger.warning("ratelimit.fail_closed", key=key)
+            logger.warning("ratelimit.fail_closed", bucket=bucket)
             return False
         # Fallback: in-process sliding window
         now = time.time()
