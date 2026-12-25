@@ -1,0 +1,31 @@
+"""SPEC-004 G3, rollout step 1: this release records more and publishes the same."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from sqlalchemy import Engine, text
+
+from marketforge.agents.market_analysis import lead_agent as analysis
+from tests.test_memory import published_scenario as scenario
+
+Db = tuple[Engine, str]
+
+
+@pytest.fixture
+def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
+    """The scenario of published_scenario.py, collected into an empty database."""
+    engine, prefix = db
+    monkeypatch.setattr(analysis, "get_sync_engine", lambda: engine)
+    with engine.begin() as conn:
+        for table in scenario.TABLES:
+            conn.execute(text(f"DELETE FROM {prefix}{table}"))
+    scenario.collect(engine, prefix)
+    return db
+
+
+def test_everything_published_is_the_same_as_before(week: Db) -> None:
+    before = json.loads(scenario.GOLDEN.read_text())
+    scenario.analyse()
+    assert scenario.published(*week) == before
