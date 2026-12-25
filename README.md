@@ -273,6 +273,7 @@ marketforge-ai/
 │   ├── models/                      # Pydantic v2 data models
 │   ├── nlp/
 │   │   └── taxonomy.py              # 3-gate extraction (flashtext/spaCy/Gemini)
+│   ├── monitoring/                  # Telegram alerts, checks and run reports (SPEC-006)
 │   ├── config/
 │   │   └── settings.py              # Pydantic BaseSettings — all env vars typed
 │   └── utils/
@@ -325,7 +326,7 @@ python -m spacy download en_core_web_sm
 ### 2. Configure environment
 
 ```env
-# .env — never commit
+# .env — never commit. Start from .env.example.
 
 DATABASE_URL=postgresql+asyncpg://marketforge:marketforge@localhost:5432/marketforge
 DATABASE_URL_SYNC=postgresql+psycopg2://marketforge:marketforge@localhost:5432/marketforge
@@ -344,6 +345,10 @@ LANGCHAIN_API_KEY=your_langsmith_key
 LANGCHAIN_PROJECT=marketforge-ai
 
 MLFLOW_TRACKING_URI=http://localhost:5001
+
+# Telegram alerts — optional; without both values nothing is sent
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 ```
 
 ### 3. Start infrastructure and seed DB
@@ -378,6 +383,32 @@ streamlit run dashboard/app.py               # http://localhost:8501
 | `cache` | every 6h | Redis cache refresh |
 
 Manual trigger: `python worker.py --run-now ingest`
+
+In production Railway starts the worker only for `ingest`. The other jobs run only if the worker
+calls `run_due_jobs()` after it (see Monitoring).
+
+---
+
+## Monitoring
+
+Failures arrive as Telegram messages ([SPEC-006](docs/specs/SPEC-006-monitoring.md)). No email is sent.
+
+| Part | Runs | Reports |
+|---|---|---|
+| `monitored_run()` | around each worker job | one summary per run, crashes at once, and new problems |
+| `python -m marketforge.monitoring check` | by hand | the same checks without a job |
+| `.github/workflows/watchdog.yml` | every hour, on GitHub | API or website down, or data older than the schedule allows |
+
+Set-up:
+
+1. In Telegram, create a bot with BotFather and send your bot any message.
+2. Open `https://api.telegram.org/bot<token>/getUpdates` in a browser and copy `chat.id`.
+3. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` on the Railway worker, and as GitHub Actions secrets.
+4. Run `python -m marketforge.monitoring test-message`, then start the Watchdog workflow by hand. Both should send a message.
+
+A finding is repeated after 24 hours at the earliest, and you hear once when it clears. No message
+on a Tuesday or Thursday means that the worker did not run. GitHub switches off the hourly check
+after 60 days without activity in the repository; turn it on again under Actions.
 
 ---
 

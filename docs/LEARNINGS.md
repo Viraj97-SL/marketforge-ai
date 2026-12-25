@@ -29,3 +29,8 @@
 **Assumed:** the CI "Security Scan" job checks our dependencies.
 **Actually:** its command ends in `|| true`, so it always passes. Running pip-audit by hand found known problems in chromadb, lightgbm, orjson and pillow.
 **Now:** not fixed yet. It belongs to the security phase.
+
+## 2026-12-25: A schedule in the code is not a schedule that runs (SPEC-006)
+**Assumed:** the worker ran the Monday analysis, Sunday retrain and monthly statistics, because `worker.py` schedules them.
+**Actually:** Railway starts it with `--run-now ingest` and it exits, so its scheduler never starts. Nothing reported jobs that did not happen.
+**Now:** a table of due times is compared with recorded runs, and a check outside Railway watches the age of the data.

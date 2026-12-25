@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # ── Path constants ────────────────────────────────────────────────────────────
@@ -92,6 +92,15 @@ class ObservabilitySettings(BaseSettings):
     mlflow_tracking_uri:  str  = Field(default="http://localhost:5001", validation_alias="MLFLOW_TRACKING_URI")
 
 
+class MonitoringSettings(BaseSettings):
+    """Telegram alerts (SPEC-006). Without both values nothing is sent."""
+
+    model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
+
+    telegram_bot_token: SecretStr = SecretStr("")
+    telegram_chat_id: str = ""
+
+
 class Settings(BaseSettings):
     """Master settings — composes all sub-configs."""
     model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
@@ -101,6 +110,7 @@ class Settings(BaseSettings):
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
     email:   EmailSettings   = Field(default_factory=EmailSettings)
     obs:     ObservabilitySettings = Field(default_factory=ObservabilitySettings)
+    monitoring: MonitoringSettings = Field(default_factory=MonitoringSettings)
 
     database_url:      str = Field(
         default=f"sqlite+aiosqlite:///{DATA_DIR / 'marketforge.db'}",
