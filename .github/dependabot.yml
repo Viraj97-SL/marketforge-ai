@@ -29,3 +29,16 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # The base image in Dockerfile is pinned by digest, so its fixes arrive only this way.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    ignore:
+      # A new Python version is planned work.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
