@@ -26,7 +26,7 @@ def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
 
 
 def test_everything_published_is_the_same_as_before(week: Db) -> None:
-    before = json.loads(scenario.GOLDEN.read_text())
+    before = json.loads(scenario.GOLDEN.read_text(encoding="utf-8"))
     scenario.analyse()
     assert scenario.published(*week) == before
 
@@ -35,10 +35,18 @@ def test_the_new_records_do_see_the_difference(week: Db) -> None:
     """The scenario would prove nothing if the two methods agreed on it."""
     engine, prefix = week
     with engine.connect() as conn:
-        bases = {
-            row[0]: row[1]
-            for row in conn.execute(
-                text(f"SELECT salary_basis, COUNT(*) FROM {prefix}jobs GROUP BY salary_basis")
-            )
-        }
-    assert min(bases[b] for b in ("source_field", "advert_text", "estimated", "unverified")) > 0
+        stored, in_sources = (
+            {
+                row[0]: row[1]
+                for row in conn.execute(
+                    text(
+                        f"SELECT salary_basis, COUNT(*) FROM {prefix}{table} GROUP BY salary_basis"
+                    )
+                )
+            }
+            for table in ("jobs", "job_sources")
+        )
+    assert min(stored[basis] for basis in ("source_field", "advert_text", "unverified")) > 0
+    # Pay that the source guessed is only in the source's own record.
+    assert in_sources["estimated"] > 0
+    assert "estimated" not in stored
