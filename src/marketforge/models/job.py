@@ -13,6 +13,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, computed_field, field_validator
 
+from marketforge.models.pay import SourcePay
+from marketforge.utils.visible_text import remove_invisible
 
 # ── Role category taxonomy ────────────────────────────────────────────────────
 RoleCategory = Literal[
@@ -54,6 +56,10 @@ class RawJob(BaseModel):
     salary_min: float | None = None
     salary_max: float | None = None
     salary_currency: str = "GBP"
+    # For the new pay reading only (SPEC-004): the source's own pay fields, and the
+    # text to read when it is not the description. Published figures use the above.
+    source_pay: SourcePay | None = None
+    pay_text:   str       | None = None
 
     # ── Content ───────────────────────────────────────────────────────────────
     description: Annotated[str, Field(max_length=12_000)] = ""
@@ -90,6 +96,12 @@ class RawJob(BaseModel):
     # ai_recipe: read with an extraction recipe. None: found through a search engine.
     found_by:    FoundBy | None = None
     scraped_at:  datetime        = Field(default_factory=datetime.utcnow)
+
+    @field_validator("title", "company", "location", "description")
+    @classmethod
+    def keep_visible_characters(cls, value: str) -> str:
+        """Every source passes through here, including those that send plain text."""
+        return remove_invisible(value)
 
     @field_validator("url")
     @classmethod

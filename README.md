@@ -273,6 +273,7 @@ marketforge-ai/
 │   ├── models/                      # Pydantic v2 data models
 │   ├── nlp/
 │   │   └── taxonomy.py              # 3-gate extraction (flashtext/spaCy/Gemini)
+│   ├── monitoring/                  # Telegram alerts, checks and run reports (SPEC-006)
 │   ├── config/
 │   │   └── settings.py              # Pydantic BaseSettings — all env vars typed
 │   └── utils/
@@ -325,7 +326,7 @@ python -m spacy download en_core_web_sm
 ### 2. Configure environment
 
 ```env
-# .env — never commit
+# .env — never commit. Start from .env.example.
 
 DATABASE_URL=postgresql+asyncpg://marketforge:marketforge@localhost:5432/marketforge
 DATABASE_URL_SYNC=postgresql+psycopg2://marketforge:marketforge@localhost:5432/marketforge
@@ -344,6 +345,10 @@ LANGCHAIN_API_KEY=your_langsmith_key
 LANGCHAIN_PROJECT=marketforge-ai
 
 MLFLOW_TRACKING_URI=http://localhost:5001
+
+# Telegram alerts — optional; without both values nothing is sent
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 ```
 
 ### 3. Start infrastructure and seed DB
@@ -379,6 +384,32 @@ streamlit run dashboard/app.py               # http://localhost:8501
 
 Manual trigger: `python worker.py --run-now ingest`
 
+In production Railway starts the worker only for `ingest`. The other jobs run only if the worker
+calls `run_due_jobs()` after it (see Monitoring).
+
+---
+
+## Monitoring
+
+Failures arrive as Telegram messages ([SPEC-006](docs/specs/SPEC-006-monitoring.md)). No email is sent.
+
+| Part | Runs | Reports |
+|---|---|---|
+| `monitored_run()` | around each worker job | one summary per run, crashes at once, and new problems |
+| `python -m marketforge.monitoring check` | by hand | the same checks without a job |
+| `.github/workflows/watchdog.yml` | every hour, on GitHub | API or website down, or data older than the schedule allows |
+
+Set-up:
+
+1. In Telegram, create a bot with BotFather and send your bot any message.
+2. Open `https://api.telegram.org/bot<token>/getUpdates` in a browser and copy `chat.id`.
+3. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` on the Railway worker, and as GitHub Actions secrets.
+4. Run `python -m marketforge.monitoring test-message`, then start the Watchdog workflow by hand. Both should send a message.
+
+A finding is repeated after 24 hours at the earliest, and you hear once when it clears. No message
+on a Tuesday or Thursday means that the worker did not run. GitHub switches off the hourly check
+after 60 days without activity in the repository; turn it on again under Actions.
+
 ---
 
 ## API Endpoints
@@ -399,10 +430,38 @@ Manual trigger: `python worker.py --run-now ingest`
 | `GET` | `/api/v1/market/entry-level/skill-shift` | Entry-level vs experienced skill demand comparison |
 | `GET` | `/api/v1/market/entry-level/universal-skills` | Skills common across all entry-level roles |
 | `GET` | `/api/v1/market/entry-level/company-mix` | Company-type mix hiring entry-level AI/ML roles |
-| `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (10 req/min) |
+| `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (5 req/min, 20/day) |
 | `POST` | `/api/v1/career/cv-analyse` | ATS score + GDPR-compliant gap plan (3 req/hour) |
 | `GET` | `/api/v1/pipeline/runs` | Pipeline execution history |
-| `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/metrics` | Prometheus metrics. 404 unless `METRICS_TOKEN` is set and sent as a bearer token |
+
+Every error reply has the same fields:
+
+```json
+{"detail": "One or more values are missing or not valid.", "code": "invalid_request", "request_id": "…"}
+```
+
+`request_id` is also in the `X-Request-ID` header and in the logs.
+
+### API settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `METRICS_TOKEN` | empty | Token for `/metrics` |
+| `IP_HASH_KEY` | random per process | Key for the hashes that replace client addresses in the security log |
+| `API_RATE_HEALTH_PER_MINUTE` | 60 | Requests per client address |
+| `API_RATE_MARKET_PER_MINUTE` | 100 | Shared by all market routes |
+| `API_RATE_JOBS_PER_MINUTE` | 60 | |
+| `API_RATE_CAREER_PER_MINUTE`, `API_RATE_CAREER_PER_DAY` | 5, 20 | `/career/analyse` |
+| `API_RATE_CV_PER_HOUR` | 3 | `/career/cv-analyse` |
+| `API_RATE_METRICS_PER_MINUTE` | 10 | |
+| `API_RATE_OTHER_PER_MINUTE` | 100 | Any other address |
+| `API_CV_MAX_PAGES`, `API_CV_PARSE_TIMEOUT_S`, `API_CV_PARSE_MEMORY_MB` | 20, 15, 512 | Limits for reading one CV |
+| `API_DB_STATEMENT_TIMEOUT_S` | 5 | Longest query on PostgreSQL |
+| `API_HEALTH_CACHE_S` | 10 | How long a health result is reused |
+| `API_SECURITY_LOG_DAYS` | 30 | How long security log rows are kept |
+
+The website renders on its server, so many visitors can share one client address. How the address is chosen is described in `src/marketforge/web/client.py`. LangSmith tracing is always off in the API process; the `LANGCHAIN_*` variables apply to the pipeline only.
 
 ---
 

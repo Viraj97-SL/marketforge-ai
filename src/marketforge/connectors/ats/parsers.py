@@ -25,12 +25,12 @@ from marketforge.connectors.ats.common import (
     build,
     each_posting,
     iso_date,
-    plain,
 )
 from marketforge.connectors.ats.companies import Board
 from marketforge.connectors.uk_location import Place, uk_location
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import is_ai_ml_title
+from marketforge.utils.visible_text import visible_text
 
 _URLS = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{name}/jobs?content=true",
@@ -78,7 +78,7 @@ def _parse_greenhouse(job: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"gh_{job['id']}",
         title=title,
         location=location,
-        description=plain(job.get("content", "")),
+        description=visible_text(job.get("content", "")),
         url=job["absolute_url"],
         work_model=mode.group(1).lower() if mode else "unknown",
         posted=iso_date(job.get("first_published")),
@@ -110,11 +110,12 @@ def _parse_lever(job: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"lv_{job['id']}",
         title=title,
         location=location,
-        description=f"{job.get('descriptionPlain') or ''}\n{plain(sections)}".strip(),
+        description=f"{job.get('descriptionPlain') or ''}\n{visible_text(sections)}".strip(),
         url=job["hostedUrl"],
         work_model=WORK_MODELS.get(str(job.get("workplaceType")).lower(), "unknown"),
         posted=datetime.fromtimestamp(created / 1000, tz=UTC).date() if created else None,
         pay=_lever_pay(job),
+        raw_pay=job.get("salaryRange"),
     )
 
 
@@ -149,11 +150,12 @@ def _parse_ashby(job: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"ash_{job['id']}",
         title=title,
         location=location,
-        description=job.get("descriptionPlain") or plain(job.get("descriptionHtml") or ""),
+        description=job.get("descriptionPlain") or visible_text(job.get("descriptionHtml") or ""),
         url=job["jobUrl"],
         work_model=mode or ("remote" if job.get("isRemote") else "unknown"),
         posted=iso_date(job.get("publishedAt")),
         pay=_ashby_pay(job),
+        raw_pay=(job.get("compensation") or {}).get("summaryComponents"),
     )
 
 
@@ -183,7 +185,7 @@ def _parse_workable(job: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"wk_{job['shortcode']}",
         title=title,
         location=location,
-        description=plain(job.get("description") or ""),
+        description=visible_text(job.get("description") or ""),
         url=job["url"],
         work_model="remote" if job.get("telecommuting") is True else "unknown",
         posted=iso_date(job.get("published_on")),

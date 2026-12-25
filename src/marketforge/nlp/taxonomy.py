@@ -351,7 +351,12 @@ class LLMGate:
     Gate 3: Gemini Flash for unresolved tokens.
     Called only when Gates 1+2 leave unresolved candidate terms.
     Results are cached in Redis/PostgreSQL for 30 days.
+
+    A reply counts only if it is a JSON list of terms that were sent. Any other
+    reply gives no skills and is not cached, so the terms are asked about again.
     """
+
+    MAX_TERMS = 30
 
     PROMPT = """You are a technical skill taxonomy assistant.
 Given a list of candidate terms extracted from a UK tech job description, identify which
@@ -381,9 +386,11 @@ Candidate terms: {terms}
             return []
 
         cache_key = hashlib.md5("|".join(sorted(candidate_terms)).encode()).hexdigest()
+        sent = candidate_terms[:self.MAX_TERMS]
         cached = self._cache.get(f"gate3:{cache_key}")
-        if cached:
-            return cached.get("skills", [])
+        # Entries written by an earlier version were not checked
+        if cached and (known := self._chosen(json.dumps(cached.get("skills")), sent)) is not None:
+            return known
 
         from marketforge.utils.cost_tracker import active_cost_tracker
 
@@ -397,22 +404,23 @@ Candidate terms: {terms}
             from langchain_core.messages import HumanMessage
 
             llm = make_llm("fast", agent_name="skill_gate3", department="nlp")
-            prompt = self.PROMPT.format(terms=json.dumps(candidate_terms[:30]))
+            prompt = self.PROMPT.format(terms=json.dumps(sent))
             response = llm.invoke([HumanMessage(content=prompt)])
-            raw = response_text(response)
-
-            # Clean markdown fences if present
-            if "```" in raw:
-                raw = re.sub(r"```(?:json)?", "", raw).strip()
-
-            skills = json.loads(raw)
-            if isinstance(skills, list):
-                self._cache.set(f"gate3:{cache_key}", {"skills": skills})
-                logger.debug("llm_gate.resolved", count=len(skills), from_candidates=len(candidate_terms))
-                return skills
+            skills = self._chosen(response_text(response), sent)
         except Exception as exc:
-            logger.warning("llm_gate.error", error=str(exc))
-        return []
+            logger.warning("llm_gate.error", error_type=type(exc).__name__)
+            return []
+        if skills is None:
+            logger.warning("llm_gate.reply_discarded", candidates=len(sent))
+            return []
+        self._cache.set(f"gate3:{cache_key}", {"skills": skills})
+        logger.debug("llm_gate.resolved", count=len(skills), from_candidates=len(candidate_terms))
+        return skills
+
+    @staticmethod
+    def _chosen(reply: str, sent: list[str]) -> list[str] | None:
+        from marketforge.llm.replies import chosen_from, parse_reply
+        return chosen_from(parse_reply(reply, list[str]), sent)
 
 
 # ── Three-gate orchestrator ────────────────────────────────────────────────────

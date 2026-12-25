@@ -18,7 +18,9 @@ restartPolicyMaxRetries = 5
 #                         automatically; derive it from DATABASE_URL and set manually)
 # REDIS_URL             — auto-set by Railway Redis addon
 # GEMINI_API_KEY        — Google AI Studio
-# LANGCHAIN_API_KEY     — LangSmith
+# METRICS_TOKEN         — long random text; /metrics answers 404 without it
+# IP_HASH_KEY           — long random text, the same in every API process
+# LANGCHAIN_API_KEY     — LangSmith (pipeline only; the API never traces)
 # LANGCHAIN_TRACING_V2  — true
 # LANGCHAIN_PROJECT     — marketforge-ai
 # ADZUNA_APP_ID         — Adzuna developer portal

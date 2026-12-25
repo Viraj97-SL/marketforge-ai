@@ -22,7 +22,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool, StaticPool
 
 from marketforge.config.settings import settings
-from marketforge.memory.columns import add_missing_column
+from marketforge.memory.columns import ensure_board_columns
+from marketforge.memory.migrations import migrate
+from marketforge.memory.scraper_tables import ensure_scraper_tables
+from marketforge.nlp.pay import job_pay, stored_basis
 
 logger = structlog.get_logger(__name__)
 
@@ -138,7 +141,66 @@ CREATE TABLE IF NOT EXISTS market.jobs (
     sponsorship_signals JSONB DEFAULT '[]',
     flexible_hours      BOOLEAN,
     salary_midpoint     REAL,
-    found_by            TEXT  -- feed / page_data / ai_recipe, or NULL when unknown
+    found_by            TEXT,  -- feed / page_data / ai_recipe, or NULL when unknown
+    -- SPEC-004. Recorded, but not used in any published figure until method 2.
+    first_seen_at       TIMESTAMPTZ,
+    first_seen_basis    TEXT,  -- observed / no_later_than
+    salary_basis        TEXT,  -- how far the stored salary can be trusted, see models/pay.py
+    field_sources       JSONB,
+    closed_on           DATE,
+    closed_reason       TEXT,
+    merged_into         TEXT,
+    split_from          TEXT
+);
+
+-- What each source said about a job, under each of its IDs. The pay columns hold
+-- the reading of nlp/pay.py, and raw_pay holds the source's own fields.
+-- No foreign key: adding one would lock market.jobs, and job rows are never deleted.
+CREATE TABLE IF NOT EXISTS market.job_sources (
+    job_id           TEXT NOT NULL,
+    source           TEXT NOT NULL,
+    source_job_id    TEXT NOT NULL,
+    url              TEXT,
+    title            TEXT,
+    company          TEXT,
+    location         TEXT,
+    description      TEXT,
+    posted_date      DATE,
+    raw_pay          JSONB,
+    salary_min       REAL,
+    salary_max       REAL,
+    salary_currency  TEXT,
+    salary_basis     TEXT,
+    salary_evidence  TEXT,
+    first_seen_at    TIMESTAMPTZ NOT NULL,
+    first_seen_basis TEXT NOT NULL,
+    last_seen_at     TIMESTAMPTZ NOT NULL,
+    recorded_by      TEXT NOT NULL DEFAULT 'collection',  -- or backfill
+    PRIMARY KEY (job_id, source, source_job_id)
+);
+
+-- Which jobs each source showed in a week (Monday, UTC). A past week never changes.
+CREATE TABLE IF NOT EXISTS market.job_weeks (
+    job_id        TEXT NOT NULL,
+    source        TEXT NOT NULL,
+    week_start    DATE NOT NULL,
+    first_seen_at TIMESTAMPTZ NOT NULL,
+    last_seen_at  TIMESTAMPTZ NOT NULL,
+    recorded_by   TEXT NOT NULL DEFAULT 'collection',
+    PRIMARY KEY (job_id, source, week_start)
+);
+
+-- Every change the backfill made, so that it can be undone
+CREATE TABLE IF NOT EXISTS market.backfill_log (
+    id          BIGSERIAL PRIMARY KEY,
+    batch       TEXT NOT NULL,
+    table_name  TEXT NOT NULL,
+    row_key     TEXT NOT NULL,  -- JSON: the row's primary key
+    column_name TEXT NOT NULL,  -- * for a new row
+    old_value   TEXT,
+    new_value   TEXT,
+    changed_at  TIMESTAMPTZ NOT NULL,
+    undone_at   TIMESTAMPTZ
 );
 
 -- Company job boards to read, first filled from connectors/ats/companies.py
@@ -212,6 +274,10 @@ CREATE TABLE IF NOT EXISTS market.weekly_snapshots (
     startup_rate        REAL DEFAULT 0,
     top_cities          JSONB DEFAULT '{}',
     computed_at         TIMESTAMPTZ DEFAULT NOW(),
+    -- How the figures were counted. All code so far uses method 1, so the default
+    -- is right for every writer, and also for older code during a release.
+    method_version      INT NOT NULL DEFAULT 1,
+    source_coverage     JSONB,
     UNIQUE(week_start, role_category)
 );
 
@@ -491,6 +557,8 @@ CREATE INDEX IF NOT EXISTS idx_cost_log_run        ON market.cost_log(run_id);
 CREATE INDEX IF NOT EXISTS idx_agent_logs_run      ON market.agent_logs(run_id);
 CREATE INDEX IF NOT EXISTS idx_agent_logs_dept     ON market.agent_logs(department);
 CREATE INDEX IF NOT EXISTS idx_seen_jobs_hash      ON market.seen_jobs(dedup_hash);
+CREATE INDEX IF NOT EXISTS idx_job_weeks_week      ON market.job_weeks(week_start);
+CREATE INDEX IF NOT EXISTS idx_backfill_log_batch  ON market.backfill_log(batch);
 CREATE INDEX IF NOT EXISTS idx_llm_cache_expires   ON market.llm_cache(expires_at);
 CREATE INDEX IF NOT EXISTS idx_ons_vacancies_month ON market.external_ons_vacancies(month);
 CREATE INDEX IF NOT EXISTS idx_ashe_salary_role    ON market.external_ashe_salary(role_category);
@@ -499,100 +567,20 @@ CREATE INDEX IF NOT EXISTS idx_ashe_salary_role    ON market.external_ashe_salar
 
 def init_database() -> None:
     """
-    Create all market schema tables if they do not exist.
-    Safe to call multiple times — fully idempotent.
-    Works with both PostgreSQL and SQLite (SQLite ignores CREATE SCHEMA).
+    Create or complete the market schema. Safe to call at every start.
+
+    Raises when a table or column is missing and cannot be added, because saving
+    or reading jobs would then fail later and less clearly (SPEC-004 FR-17).
     """
     engine = get_sync_engine()
-    is_sqlite = engine.dialect.name == "sqlite"
-
-    with engine.connect() as conn:
-        statements = _DDL.split(";")
-        for stmt in statements:
-            stmt = stmt.strip()
-            if not stmt:
-                continue
-            # SQLite does not support schemas — strip "market." prefix
-            if is_sqlite:
-                stmt = stmt.replace("market.", "")
-                stmt = stmt.replace("CREATE SCHEMA IF NOT EXISTS market", "")
-                stmt = stmt.replace("BIGSERIAL", "INTEGER")
-                stmt = stmt.replace("SERIAL", "INTEGER")
-                stmt = stmt.replace("TIMESTAMPTZ", "TEXT")
-                stmt = stmt.replace("BOOLEAN", "INTEGER")
-                stmt = stmt.replace("JSONB", "TEXT")
-                stmt = stmt.replace("TEXT[]", "TEXT")
-                # SQLite doesn't have NOW() — use CURRENT_TIMESTAMP
-                stmt = stmt.replace("DEFAULT NOW()", "DEFAULT CURRENT_TIMESTAMP")
-                # gen_random_uuid() → expression default (needs outer parens for SQLite 3.38+)
-                stmt = stmt.replace("gen_random_uuid()::TEXT", "(lower(hex(randomblob(16))))")
-                if not stmt.strip():
-                    continue
-            try:
-                conn.execute(text(stmt))
-            except Exception as exc:
-                # Ignore extension-not-available errors (pgvector, pg_trgm)
-                if "does not exist" in str(exc) or "not found" in str(exc):
-                    continue
-                raise
-        conn.commit()
-
-    # ── Column migrations (safe to run on existing DBs) ───────────────────────
-    jobs_t      = "jobs"           if is_sqlite else "market.jobs"
-    snaps_t     = "weekly_snapshots" if is_sqlite else "market.weekly_snapshots"
-    runs_t      = "pipeline_runs"  if is_sqlite else "market.pipeline_runs"
-
-    _bool  = "INTEGER" if is_sqlite else "BOOLEAN"
-    _jsonb = "TEXT"    if is_sqlite else "JSONB"
-    _real  = "REAL"
-    _int   = "INT DEFAULT 0"
-    _text  = "TEXT"
-
-    migrations = [
-        # market.jobs — additions
-        f"ALTER TABLE {jobs_t} ADD COLUMN IF NOT EXISTS url                 {_text}",
-        f"ALTER TABLE {jobs_t} ADD COLUMN IF NOT EXISTS is_uk_headquartered {_bool}",
-        f"ALTER TABLE {jobs_t} ADD COLUMN IF NOT EXISTS employee_count_band {_text}",
-        f"ALTER TABLE {jobs_t} ADD COLUMN IF NOT EXISTS sponsorship_signals {_jsonb} DEFAULT '[]'",
-        f"ALTER TABLE {jobs_t} ADD COLUMN IF NOT EXISTS flexible_hours      {_bool}",
-        f"ALTER TABLE {jobs_t} ADD COLUMN IF NOT EXISTS salary_midpoint     {_real}",
-        # market.weekly_snapshots — additions
-        f"ALTER TABLE {snaps_t} ADD COLUMN IF NOT EXISTS salary_p10    {_real}",
-        f"ALTER TABLE {snaps_t} ADD COLUMN IF NOT EXISTS salary_p90    {_real}",
-        f"ALTER TABLE {snaps_t} ADD COLUMN IF NOT EXISTS new_job_count {_int}",
-        f"ALTER TABLE {snaps_t} ADD COLUMN IF NOT EXISTS hybrid_rate   REAL DEFAULT 0",
-        # market.pipeline_runs — additions
-        f"ALTER TABLE {runs_t} ADD COLUMN IF NOT EXISTS jobs_deduplicated {_int}",
-        f"ALTER TABLE {runs_t} ADD COLUMN IF NOT EXISTS jobs_enriched     {_int}",
-        f"ALTER TABLE {runs_t} ADD COLUMN IF NOT EXISTS sources_used      {_jsonb} DEFAULT '[]'",
-        f"ALTER TABLE {runs_t} ADD COLUMN IF NOT EXISTS errors            {_jsonb} DEFAULT '[]'",
-    ]
-
-    with engine.connect() as conn:
-        for stmt in migrations:
-            try:
-                if is_sqlite:
-                    # SQLite: parse column name and check existence manually
-                    # stmt format: ALTER TABLE <t> ADD COLUMN IF NOT EXISTS <col> <type>
-                    parts   = stmt.split()
-                    tbl_raw = parts[2]
-                    col     = parts[7]   # after "IF NOT EXISTS"
-                    from sqlalchemy import inspect as sa_inspect
-                    insp = sa_inspect(engine)
-                    cols = [c["name"] for c in insp.get_columns(tbl_raw)]
-                    if col not in cols:
-                        # Build simple SQLite ALTER without IF NOT EXISTS
-                        col_idx   = stmt.index(col)
-                        col_def   = stmt[col_idx:]
-                        conn.execute(text(f"ALTER TABLE {tbl_raw} ADD COLUMN {col_def}"))
-                else:
-                    conn.execute(text(stmt))
-            except Exception:
-                pass
-        conn.commit()
-
-    add_missing_column(engine, "jobs", "found_by", "TEXT")
-
+    migrate(engine, _DDL)
+    ensure_board_columns(engine)
+    ensure_scraper_tables(engine)
+    asked = settings.pipeline.postings_method
+    if asked != 1:
+        logger.warning(
+            "postings.method_not_available", asked=settings.pipeline.postings_method, used=1
+        )
     logger.info("database.init.complete", dialect=engine.dialect.name)
 
 
@@ -780,7 +768,8 @@ class JobStore:
                      offers_sponsorship, citizens_only, degree_required,
                      equity_offered, flexible_hours,
                      is_uk_headquartered, employee_count_band, sponsorship_signals,
-                     url, source, posted_date, found_by, scraped_at)
+                     url, source, posted_date, found_by, scraped_at,
+                     first_seen_at, first_seen_basis, salary_basis)
                 VALUES
                     (:job_id, :dedup_hash, :run_id, :title, :description, :company, :location,
                      :salary_min, :salary_max, :salary_currency, :salary_midpoint,
@@ -789,7 +778,8 @@ class JobStore:
                      :offers_sponsorship, :citizens_only, :degree_required,
                      :equity_offered, :flexible_hours,
                      :is_uk_headquartered, :employee_count_band, :sponsorship_signals,
-                     :url, :source, :posted_date, :found_by, :scraped_at)
+                     :url, :source, :posted_date, :found_by, :scraped_at,
+                     :scraped_at, 'observed', :salary_basis)
                 ON CONFLICT(job_id) DO UPDATE SET
                     scraped_at = EXCLUDED.scraped_at,
                     run_id     = EXCLUDED.run_id,
@@ -825,6 +815,9 @@ class JobStore:
                 "source":               j.source,
                 "posted_date":          j.posted_date.isoformat() if j.posted_date else None,
                 "found_by":             j.found_by,
+                "salary_basis":         stored_basis(
+                    j.salary_min, j.salary_max, j.salary_currency, job_pay(j)
+                ),
                 "scraped_at":           j.scraped_at.isoformat() if j.scraped_at else now,
             })
             conn.commit()
@@ -917,8 +910,11 @@ class PipelineRunStore:
             conn.commit()
 
     def finish(self, run_id: str, status: str, **kwargs: Any) -> None:
+        """Update a run. The status "running" stores progress and leaves the run open."""
         import json as _json
-        now  = datetime.utcnow().isoformat()
+        # /health reports the latest completed_at as the age of the data, so a run
+        # that is killed halfway must not have one.
+        completed = None if status == "running" else datetime.utcnow().isoformat()
         # Serialise any list/dict values to JSON for JSONB / TEXT columns
         safe = {}
         for k, v in kwargs.items():
@@ -929,7 +925,7 @@ class PipelineRunStore:
                 UPDATE {self._table}
                 SET completed_at = :_now, status = :_status {', ' + set_parts if set_parts else ''}
                 WHERE run_id = :run_id
-            """), {"run_id": run_id, "_now": now, "_status": status, **safe})
+            """), {"run_id": run_id, "_now": completed, "_status": status, **safe})
             conn.commit()
 
 

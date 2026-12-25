@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed, waiting for owner approval |
+| Status | Approved (2026-12-25), with the recommended answers in section 11. Plan: [PLAN-005](../plans/PLAN-005.md) |
 | Owner | Viraj |
 | Created / Updated | 2026-12-24 |
 | Related | [SPEC-001](SPEC-001-repair-collection-and-models.md), SPEC-005 (crawler hardening, separate) |
@@ -151,6 +151,8 @@ Both methods are calculated side by side for two complete weeks, and only method
 
 ## 11. Open questions
 
+Answered on 2026-12-25: Q1 60 days, Q2 yes, Q4 yes, Q5 yes, Q6 the checklist and not a grade. Q3: Reed's details API stays off until the owner confirms the terms.
+
 - Q1: Is 60 days right for "possibly stale", or 30? Recommend 60. Thirty days would label many normal vacancies, and the evidence for it is weaker.
 - Q2: Should the site hide closed jobs? Recommend yes on the site (`status=open`), with the API default left at `all`, so totals do not drop.
 - Q3: May we use Reed's details API for up to 300 checks a run? Recommend yes, after you confirm that your Reed terms and quota allow it. Until then, leave it off.
@@ -171,9 +173,9 @@ Rollback: set `POSTINGS_METHOD=1`, which leaves out `split_from` rows and counts
 
 | Requirement | Acceptance criteria | Planned tests | Status |
 |---|---|---|---|
-| FR-1, FR-2, FR-8 to FR-10 | AC-1, AC-2, AC-9 to AC-11 | `tests/test_graphs/test_posting_merge.py`, `tests/test_connectors/test_board_dedup.py` | Not started |
-| FR-3 to FR-5, FR-19 | AC-3 to AC-5, AC-21 | `tests/test_agents/test_weekly_method.py` | Not started |
+| FR-1, FR-2, FR-8 to FR-10 | AC-1, AC-2, AC-9 to AC-11 | `tests/test_graphs/test_posting_merge.py`, `tests/test_connectors/test_board_dedup.py` | Records built (`tests/test_memory/test_job_records.py`), merging not started |
+| FR-3 to FR-5, FR-19 | AC-3 to AC-5, AC-21 | `tests/test_agents/test_weekly_method.py` | Weekly records and method version built, trends not started |
 | FR-6, FR-7, NFR-1 to NFR-3, NFR-5 | AC-2, AC-6 to AC-8 | `tests/test_connectors/test_link_check.py` | Not started |
-| FR-11 to FR-13 | AC-12 to AC-15 | `tests/test_nlp/test_pay_rule.py` | Not started |
+| FR-11 to FR-13 | AC-12 to AC-15 | `tests/test_nlp/test_pay_rule.py` | Rule built, recorded only until method 2 |
 | FR-14 to FR-16 | AC-16 to AC-18 | `tests/test_api_postings.py` | Not started |
-| FR-17, FR-18, NFR-4, NFR-6 | AC-19, AC-20 | `tests/test_memory/test_migrations.py`, `tests/test_memory/test_backfill.py` | Not started |
+| FR-17, FR-18, NFR-4, NFR-6 | AC-19, AC-20 | `tests/test_memory/test_migrations.py`, `tests/test_memory/test_backfill.py` | Built |

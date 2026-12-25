@@ -174,7 +174,7 @@ def _extract_skills(text: str, supplement: list[str] | None) -> list[str]:
         from marketforge.nlp.taxonomy import extract_skills_flat
         extracted = [item[0] for item in extract_skills_flat(text)]
     except Exception as exc:
-        logger.warning("ats.skill_extract.error", error=str(exc))
+        logger.warning("ats.skill_extract.error", error_type=type(exc).__name__)
 
     if supplement:
         merged = set(extracted) | set(supplement)
@@ -273,7 +273,7 @@ def _score_keywords(
         return score, match_pct, matches, len(market_top)
 
     except Exception as exc:
-        logger.warning("ats.keywords.error", error=str(exc))
+        logger.warning("ats.keywords.error", error_type=type(exc).__name__)
         return 50.0, 50.0, 0, 0
 
 

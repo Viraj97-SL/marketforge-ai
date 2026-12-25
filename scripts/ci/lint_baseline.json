@@ -10,7 +10,7 @@
   },
   "src/marketforge/agents/data_collection/additional_agents.py": {
     "B905": 2,
-    "E501": 46,
+    "E501": 13,
     "I001": 1,
     "unformatted": 1
   },
@@ -277,7 +277,6 @@
   },
   "src/marketforge/models/job.py": {
     "E501": 1,
-    "I001": 1,
     "unformatted": 1
   },
   "src/marketforge/models/state.py": {
@@ -285,7 +284,7 @@
     "unformatted": 1
   },
   "src/marketforge/nlp/taxonomy.py": {
-    "E501": 120,
+    "E501": 119,
     "F401": 3,
     "I001": 1,
     "unformatted": 1
@@ -339,8 +338,8 @@
     "unformatted": 1
   },
   "tests/test_api.py": {
-    "ANN001": 50,
-    "ANN201": 50,
+    "ANN001": 49,
+    "ANN201": 49,
     "E501": 9,
     "I001": 3,
     "unformatted": 1

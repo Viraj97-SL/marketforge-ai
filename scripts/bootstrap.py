@@ -9,6 +9,8 @@ Tasks:
   2. Seed the skill taxonomy into market.skill_taxonomy
   3. Verify connectivity (PostgreSQL, Redis, LLM API)
   4. Print a setup summary
+
+Exits with 1 when step 1 or 2 fails.
 """
 from __future__ import annotations
 
@@ -31,7 +33,7 @@ def init_db() -> bool:
         log.info("bootstrap.db.ok")
         return True
     except Exception as exc:
-        log.error("bootstrap.db.failed", error=str(exc))
+        log.error("bootstrap.db.failed", error_type=type(exc).__name__)
         return False
 
 
@@ -46,38 +48,28 @@ def seed_taxonomy() -> int:
         table     = "skill_taxonomy" if is_sqlite else "market.skill_taxonomy"
 
         import json
-        seeded = 0
-        with engine.connect() as conn:
+        insert = (
+            f"INSERT OR IGNORE INTO {table} (canonical, aliases, category) "
+            "VALUES (:canonical, :aliases, :category)"
+        ) if is_sqlite else (
+            f"INSERT INTO {table} (canonical, aliases, category) "
+            "VALUES (:canonical, CAST(:aliases AS text[]), :category) "
+            "ON CONFLICT (canonical) DO NOTHING"
+        )
+        with engine.begin() as conn:   # all entries or none
             for entry in SKILL_TAXONOMY:
-                try:
-                    if is_sqlite:
-                        conn.execute(text(f"""
-                            INSERT OR IGNORE INTO {table} (canonical, aliases, category)
-                            VALUES (:canonical, :aliases, :category)
-                        """), {
-                            "canonical": entry["canonical"],
-                            "aliases":   json.dumps(entry.get("aliases", [])),
-                            "category":  entry.get("category", "general"),
-                        })
-                    else:
-                        conn.execute(text(f"""
-                            INSERT INTO {table} (canonical, aliases, category)
-                            VALUES (:canonical, :aliases::text[], :category)
-                            ON CONFLICT(canonical) DO NOTHING
-                        """), {
-                            "canonical": entry["canonical"],
-                            "aliases":   entry.get("aliases", []),
-                            "category":  entry.get("category", "general"),
-                        })
-                    seeded += 1
-                except Exception:
-                    pass
-            conn.commit()
+                aliases = entry.get("aliases", [])
+                conn.execute(text(insert), {
+                    "canonical": entry["canonical"],
+                    "aliases":   json.dumps(aliases) if is_sqlite else aliases,
+                    "category":  entry.get("category", "general"),
+                })
+        seeded = len(SKILL_TAXONOMY)
 
         log.info("bootstrap.taxonomy.seeded", count=seeded)
         return seeded
     except Exception as exc:
-        log.error("bootstrap.taxonomy.failed", error=str(exc))
+        log.error("bootstrap.taxonomy.failed", error_type=type(exc).__name__)
         return 0
 
 
@@ -92,7 +84,7 @@ def check_redis() -> bool:
         log.warning("bootstrap.redis.unavailable")
         return False
     except Exception as exc:
-        log.warning("bootstrap.redis.failed", error=str(exc))
+        log.warning("bootstrap.redis.failed", error_type=type(exc).__name__)
         return False
 
 
@@ -113,7 +105,7 @@ def check_llm() -> bool:
             log.warning("bootstrap.llm.unexpected_response", response=response_text(resp)[:50])
         return ok
     except Exception as exc:
-        log.error("bootstrap.llm.failed", error=str(exc))
+        log.error("bootstrap.llm.failed", error_type=type(exc).__name__)
         return False
 
 
@@ -128,7 +120,8 @@ def check_api_keys() -> dict[str, bool]:
     }
 
 
-def main() -> None:
+def main() -> int:
+    """Return 1 when the database or the taxonomy is not ready. The rest are warnings."""
     print("\n" + "═" * 55)
     print("  MarketForge AI — Bootstrap")
     print("═" * 55)
@@ -161,7 +154,8 @@ def main() -> None:
     else:
         print("  ⚠️   Bootstrap completed with warnings — check logs above")
     print("═" * 55 + "\n")
+    return 0 if results["database"] and results["taxonomy"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

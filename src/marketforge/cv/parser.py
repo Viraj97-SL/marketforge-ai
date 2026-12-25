@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import io
 import re
+import zipfile
 from dataclasses import dataclass, field
 
 import structlog
@@ -45,6 +46,14 @@ _LINKEDIN_RE = re.compile(r"linkedin\.com/in/[\w\-]+", re.I)
 _GITHUB_RE   = re.compile(r"github\.com/[\w\-]+", re.I)
 _YEAR_RE     = re.compile(r"\b(20[0-2]\d|199\d)\b")
 
+# ── Size limits ───────────────────────────────────────────────────────────────
+MAX_PAGES = 20
+# A dense page holds about 5,000 characters. This also covers DOCX files, which
+# have pages only once they are laid out.
+_MAX_CHARS_PER_PAGE = 5_000
+_MAX_APP_XML_BYTES = 64 * 1024
+_DOCX_PAGES_RE = re.compile(rb"<(?:\w+:)?Pages>\s*(\d{1,9})\s*</")
+
 
 @dataclass
 class ParsedCV:
@@ -62,22 +71,28 @@ class ParsedCV:
     error:           str | None = None
 
 
-def parse_cv(data: bytes, file_type: str) -> ParsedCV:
+def parse_cv(data: bytes, file_type: str, max_pages: int = MAX_PAGES) -> ParsedCV:
     """
     Parse CV bytes into a ParsedCV.
     file_type must be "pdf" or "docx" (as returned by scanner.ScanResult.file_type).
     All processing is in-memory — data bytes are not written to disk.
+    A longer document than max_pages is not read: error is "too_many_pages" or
+    "too_much_text". The API calls this through cv.sandbox.
     """
     if file_type == "pdf":
-        return _parse_pdf(data)
-    if file_type == "docx":
-        return _parse_docx(data)
-    return ParsedCV(raw_text="", error="unsupported_file_type")
+        cv = _parse_pdf(data, max_pages)
+    elif file_type == "docx":
+        cv = _parse_docx(data, max_pages)
+    else:
+        return ParsedCV(raw_text="", error="unsupported_file_type")
+    if len(cv.raw_text) > max_pages * _MAX_CHARS_PER_PAGE:
+        return ParsedCV(raw_text="", error="too_much_text")
+    return cv
 
 
 # ── PDF ────────────────────────────────────────────────────────────────────────
 
-def _parse_pdf(data: bytes) -> ParsedCV:
+def _parse_pdf(data: bytes, max_pages: int) -> ParsedCV:
     """Primary: pdfplumber (layout-aware, detects tables/images)."""
     try:
         import pdfplumber
@@ -87,6 +102,8 @@ def _parse_pdf(data: bytes) -> ParsedCV:
 
         with pdfplumber.open(io.BytesIO(data)) as pdf:
             page_count = len(pdf.pages)
+            if page_count > max_pages:
+                return ParsedCV(raw_text="", page_count=page_count, error="too_many_pages")
             for page in pdf.pages:
                 if page.extract_tables():
                     has_tables = True
@@ -98,30 +115,48 @@ def _parse_pdf(data: bytes) -> ParsedCV:
         raw = "\n".join(pages).strip()
         return _build(raw, page_count, has_tables, has_images, "pdfplumber")
 
+    except MemoryError:
+        raise  # the fallback would need as much
     except Exception as exc:
-        logger.warning("cv.parse.pdfplumber_failed", error=str(exc))
-        return _parse_pdf_fallback(data)
+        logger.warning("cv.parse.pdfplumber_failed", error_type=type(exc).__name__)
+        return _parse_pdf_fallback(data, max_pages)
 
 
-def _parse_pdf_fallback(data: bytes) -> ParsedCV:
+def _parse_pdf_fallback(data: bytes, max_pages: int) -> ParsedCV:
     """Fallback: pypdf (pure text, no layout info)."""
     try:
         from pypdf import PdfReader
         reader = PdfReader(io.BytesIO(data))
+        if len(reader.pages) > max_pages:
+            return ParsedCV(raw_text="", page_count=len(reader.pages), error="too_many_pages")
         pages  = [page.extract_text() or "" for page in reader.pages]
         raw    = "\n".join(pages).strip()
         return _build(raw, len(reader.pages), False, False, "pypdf_fallback")
+    except MemoryError:
+        raise
     except Exception as exc:
-        logger.error("cv.parse.pdf_failed", error=str(exc))
+        logger.error("cv.parse.pdf_failed", error_type=type(exc).__name__)
         return ParsedCV(raw_text="", error="pdf_parse_failed")
 
 
 # ── DOCX ───────────────────────────────────────────────────────────────────────
 
-def _parse_docx(data: bytes) -> ParsedCV:
+def _stated_docx_pages(data: bytes) -> int:
+    """The page count that Word saved in the file, or 0 when there is none."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if "docProps/app.xml" not in archive.namelist():
+            return 0
+        with archive.open("docProps/app.xml") as part:
+            found = _DOCX_PAGES_RE.search(part.read(_MAX_APP_XML_BYTES))
+    return int(found.group(1)) if found else 0
+
+
+def _parse_docx(data: bytes, max_pages: int) -> ParsedCV:
     """python-docx: extract paragraphs + table cells."""
     try:
         from docx import Document
+        if (stated := _stated_docx_pages(data)) > max_pages:
+            return ParsedCV(raw_text="", page_count=stated, error="too_many_pages")
         doc        = Document(io.BytesIO(data))
         paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
         has_tables = len(doc.tables) > 0
@@ -136,8 +171,10 @@ def _parse_docx(data: bytes) -> ParsedCV:
         raw = "\n".join(paragraphs).strip()
         return _build(raw, 1, has_tables, False, "python_docx")
 
+    except MemoryError:
+        raise
     except Exception as exc:
-        logger.error("cv.parse.docx_failed", error=str(exc))
+        logger.error("cv.parse.docx_failed", error_type=type(exc).__name__)
         return ParsedCV(raw_text="", error="docx_parse_failed")
 
 

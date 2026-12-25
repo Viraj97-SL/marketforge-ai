@@ -15,12 +15,12 @@ from marketforge.connectors.ats.common import (
     Pay,
     build,
     iso_date,
-    plain,
 )
 from marketforge.connectors.ats.companies import Board
 from marketforge.connectors.uk_location import Place, uk_location
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import is_ai_ml_title
+from marketforge.utils.visible_text import visible_text
 
 
 def _amount(value: Any) -> float | None:
@@ -74,9 +74,10 @@ def parse(offer: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"rc_{offer['id']}",
         title=title,
         location=location,
-        description=plain(text),
+        description=visible_text(text),
         url=offer["careers_url"],
         work_model=_work_model(offer),
         posted=iso_date(offer.get("published_at")),
         pay=_pay(offer),
+        raw_pay=offer.get("salary"),
     )

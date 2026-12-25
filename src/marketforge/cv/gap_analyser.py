@@ -314,7 +314,7 @@ def _fetch_market_data(target_role: str = "") -> dict | None:
         }
 
     except Exception as exc:
-        logger.warning("gap_analyser.fetch_error", error=str(exc))
+        logger.warning("gap_analyser.fetch_error", error_type=type(exc).__name__)
         return None
 
 

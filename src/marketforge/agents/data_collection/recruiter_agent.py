@@ -78,8 +78,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
 
     plan():    Reads adaptive_params["agency_quality_scores"] — a per-agency
                float measuring historical quality (salary_disclosure_rate ×
-               description_length_score). Deprioritises agencies consistently
-               returning poor data. Rotates query sets to avoid quota exhaustion.
+               description_length_score). Every agency is searched each run.
 
     execute(): Tavily site-scoped search per agency. Extracts salary ranges
                from unstructured text using a custom NER pipeline (regex +
@@ -98,13 +97,9 @@ class RecruiterBoardsDeepAgent(DeepAgent):
 
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         adaptive = state.get("adaptive_params", {})
-        quality_scores = adaptive.get("agency_quality_scores", {})
-        low_quality    = {a for a, s in quality_scores.items() if s < 0.2}
-        if low_quality:
-            logger.info(f"{self.agent_id}.skipping_low_quality_agencies", agencies=low_quality)
-
-        active_agencies = [a for a in _AGENCIES if a["name"] not in low_quality]
-        return {"agencies": active_agencies, "adaptive": adaptive}
+        # An agency skipped for a low score was never scored again, so in the end
+        # all were skipped. The scores are kept for information only.
+        return {"agencies": _AGENCIES, "adaptive": adaptive}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         if not settings.sources.tavily_api_key:
@@ -162,7 +157,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
             clean_title = title
 
         # Location extraction
-        location = "London, UK"
+        location = "UK"  # not stated; never assume London
         m = re.search(r"\b(London|Manchester|Edinburgh|Remote|Hybrid|UK\s+Remote)\b",
                       content, re.IGNORECASE)
         if m:
@@ -184,6 +179,7 @@ class RecruiterBoardsDeepAgent(DeepAgent):
             salary_min=sal_min,
             salary_max=sal_max,
             salary_currency=detect_salary_currency(content),
+            pay_text=content,  # the description begins with our own "Salary from" line
             description=desc[:8000],
             url=url,
             source="recruiter_boards",
