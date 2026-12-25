@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Every API route has a declared rate limit and access rule in `marketforge.web.policy`, and a test fails for a route without one. Limits are settings (`API_RATE_*`). New limits: jobs 60 a minute, health 60 a minute, metrics 10 a minute, career analysis 20 a day. (SPEC-005)
+- `X-Request-ID` on every API reply, and the same ID in the logs. (SPEC-005)
+- `IP_HASH_KEY` and the `API_*` settings described in the README. (SPEC-005)
 - Bounded page fetcher for company websites: public hosts only, at most 5 redirects, 5 MB and 30 seconds per page, and one request per host every 2 seconds. The careers-page crawler and the funding-news agent use it. (SPEC-003)
 - Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
 - Recruitee, Teamtailor, Personio and SmartRecruiters job boards, with Wise, Version 1, Experian and Ubisoft on SmartRecruiters. (SPEC-003)
@@ -18,6 +21,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Model check in `docs/evals/`. (SPEC-001)
 
 ### Changed
+- API errors have one form: `detail` (a fixed message), `code` and `request_id`. Rate-limit replies are JSON and have `Retry-After`. (SPEC-005)
+- `POST /career/analyse` allows 5 requests a minute instead of 10. (SPEC-005)
+- CV files are limited to 20 pages and are read in a separate process, with at most 15 seconds and 512 MB. The CV rate limit is applied before the upload is read. (SPEC-005)
+- API filters accept only listed values where a list exists, and other text has a length limit. `page` goes up to 500. API queries on PostgreSQL stop after 5 seconds. (SPEC-005)
+- `/metrics` answers 404 unless `METRICS_TOKEN` is set and sent. `/openapi.json` is off in production. (SPEC-005)
+- The health result is reused for 10 seconds. (SPEC-005)
+- LangSmith tracing is always off in the API process. (SPEC-005)
+- Career and CV replies, and all errors, are sent with `Cache-Control: no-store`. (SPEC-005)
+- The security log stores keyed hashes instead of client addresses and keeps rows for 30 days. Addresses already stored are hashed when the API starts. (SPEC-005)
+- API and CV logs hold the type of an error, not its message. Log redaction also covers `app_id` and `app_key`. (SPEC-005)
+- Model replies for skills, paper summaries and quality checks must match a schema. Other replies are discarded and not cached, and a quality check without a usable answer counts as failed. (SPEC-005)
+- Adverts are stored as visible text: hidden page elements, comments and invisible characters are left out. (SPEC-005)
+- The Docker image runs as a non-root user, its base image is pinned by digest, and a failed model download or bootstrap fails the build. (SPEC-005)
 - A company whose job board we read is no longer crawled as well. The crawl list goes from 35 pages to 4: 29 companies have a board, and the pages of Conjecture and Humanloop are gone. (SPEC-003)
 - CI no longer uploads coverage to Codecov, which always failed. The job summary shows the total and what it leaves out. (SPEC-002)
 - `POST /career/analyse` accepts only `junior`, `mid`, `senior` or `lead` as `experience_level`, and skills of up to 100 characters. Request bodies are limited to 64 KB, or 6 MB for CV uploads. (SPEC-005)
@@ -29,6 +45,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- `scripts/bootstrap.py` fills the skill taxonomy on PostgreSQL, where it inserted nothing, and exits with 1 when the database or the taxonomy is not ready. (SPEC-005)
+- The quality check of model outputs runs again; its prompt could not be built. (SPEC-005)
 - A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
 - Places such as "New South Wales" and "New England" are no longer taken for the UK. (SPEC-003)
 - Career and CV summaries describe the match score as text similarity out of 100, not as a percentage of job postings. A CV report without job data no longer uses a placeholder score. (SPEC-005)

@@ -399,10 +399,38 @@ Manual trigger: `python worker.py --run-now ingest`
 | `GET` | `/api/v1/market/entry-level/skill-shift` | Entry-level vs experienced skill demand comparison |
 | `GET` | `/api/v1/market/entry-level/universal-skills` | Skills common across all entry-level roles |
 | `GET` | `/api/v1/market/entry-level/company-mix` | Company-type mix hiring entry-level AI/ML roles |
-| `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (10 req/min) |
+| `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (5 req/min, 20/day) |
 | `POST` | `/api/v1/career/cv-analyse` | ATS score + GDPR-compliant gap plan (3 req/hour) |
 | `GET` | `/api/v1/pipeline/runs` | Pipeline execution history |
-| `GET` | `/metrics` | Prometheus metrics |
+| `GET` | `/metrics` | Prometheus metrics. 404 unless `METRICS_TOKEN` is set and sent as a bearer token |
+
+Every error reply has the same fields:
+
+```json
+{"detail": "One or more values are missing or not valid.", "code": "invalid_request", "request_id": "…"}
+```
+
+`request_id` is also in the `X-Request-ID` header and in the logs.
+
+### API settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `METRICS_TOKEN` | empty | Token for `/metrics` |
+| `IP_HASH_KEY` | random per process | Key for the hashes that replace client addresses in the security log |
+| `API_RATE_HEALTH_PER_MINUTE` | 60 | Requests per client address |
+| `API_RATE_MARKET_PER_MINUTE` | 100 | Shared by all market routes |
+| `API_RATE_JOBS_PER_MINUTE` | 60 | |
+| `API_RATE_CAREER_PER_MINUTE`, `API_RATE_CAREER_PER_DAY` | 5, 20 | `/career/analyse` |
+| `API_RATE_CV_PER_HOUR` | 3 | `/career/cv-analyse` |
+| `API_RATE_METRICS_PER_MINUTE` | 10 | |
+| `API_RATE_OTHER_PER_MINUTE` | 100 | Any other address |
+| `API_CV_MAX_PAGES`, `API_CV_PARSE_TIMEOUT_S`, `API_CV_PARSE_MEMORY_MB` | 20, 15, 512 | Limits for reading one CV |
+| `API_DB_STATEMENT_TIMEOUT_S` | 5 | Longest query on PostgreSQL |
+| `API_HEALTH_CACHE_S` | 10 | How long a health result is reused |
+| `API_SECURITY_LOG_DAYS` | 30 | How long security log rows are kept |
+
+The website renders on its server, so many visitors can share one client address. How the address is chosen is described in `src/marketforge/web/client.py`. LangSmith tracing is always off in the API process; the `LANGCHAIN_*` variables apply to the pipeline only.
 
 ---
 
