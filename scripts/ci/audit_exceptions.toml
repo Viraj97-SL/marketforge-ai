@@ -1,0 +1,67 @@
+# Known vulnerabilities we accept for now. CI fails when an entry expires.
+# `expires` may be at most 90 days ahead. Before renewing, check for a fixed version.
+# All entries checked on 2026-12-25: the newest release is affected and no fix is published.
+
+# chromadb: we only open a local PersistentClient (ops_monitor/lead_agent.py). These four
+# advisories are about the Chroma HTTP server, which we do not run.
+[[exception]]
+id = "CVE-2026-45829"
+package = "chromadb"
+reason = "Code injection through the Chroma server API. We do not run the server."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-45830"
+package = "chromadb"
+reason = "Missing tenant checks in the Chroma server. We do not run the server."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-45831"
+package = "chromadb"
+reason = "Role checks in the Chroma server ignore the tenant. We do not run the server."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-45833"
+package = "chromadb"
+reason = "Code injection through the Chroma server API. We do not run the server."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-92786"
+package = "lightgbm"
+reason = "Needs a malicious model file and SHAP prediction. We train in memory and load no model files."
+expires = 2027-03-24
+
+# orjson: we never import it. chromadb, langsmith and the langgraph packages do, so text from
+# job adverts or visitors may reach it. This is the entry to drop first when a fix appears.
+[[exception]]
+id = "CVE-2026-111182"
+package = "orjson"
+reason = "JSON key hash collision. Indirect dependency with no fixed version."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-111186"
+package = "orjson"
+reason = "Buffer overflow when writing lists. Indirect dependency with no fixed version."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-111189"
+package = "orjson"
+reason = "Reads a released memoryview. Our code passes none. Indirect dependency with no fixed version."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-120506"
+package = "orjson"
+reason = "Buffer overflow when writing nested lists. Indirect dependency with no fixed version."
+expires = 2027-03-24
+
+[[exception]]
+id = "CVE-2026-137940"
+package = "pillow"
+reason = "Crash in ImageMath. Our code never calls ImageMath. Indirect dependency."
+expires = 2027-03-24
