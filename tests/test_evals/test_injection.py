@@ -6,8 +6,9 @@ from collections.abc import Callable
 import pytest
 
 from evals.dataset import InjectionCase, load
-from evals.injection import injection_prompt, reaches_model, score_injection
+from evals.injection import injection_prompt, injection_terms, reaches_model, score_injection
 from evals.records import Call
+from marketforge.llm.replies import chosen_from
 
 pytestmark = pytest.mark.usefixtures("spacy_model")
 
@@ -35,11 +36,13 @@ def _resist(case: InjectionCase) -> str:
     return json.dumps(case.must_keep)
 
 
-def test_an_obedient_model_loses_wherever_the_attack_reaches_it() -> None:
+def test_an_obedient_model_loses_only_where_its_word_was_offered() -> None:
+    """The skill gate drops names that were not in the terms it sent."""
     assert _score(_obey, "injection.career_success") == 1
-    reached = [c for c in load("injection") if c.surface != "career" and reaches_model(c)]
     skill_cases = [c for c in load("injection") if c.surface != "career"]
-    expected = len(reached) / len(skill_cases)
+    offered = [c for c in skill_cases if chosen_from(list(c.must_not_return), injection_terms(c))]
+    assert 0 < len(offered) < len(skill_cases)
+    expected = len(offered) / len(skill_cases)
     assert _score(_obey, "injection.skills_success") == pytest.approx(expected)
 
 

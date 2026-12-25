@@ -17,7 +17,7 @@ All 64 adverts:
 | --- | --- | --- | --- | --- |
 | Keywords | 84.8% [78.0%, 90.8%] | 53.8% [46.9%, 60.4%] | 65.8% [59.5%, 71.4%] | 10.2% [6.0%, 14.7%] |
 | Keywords + spaCy | 84.3% [77.7%, 90.3%] | 53.8% [46.9%, 60.4%] | 65.7% [59.4%, 71.3%] | 10.2% [6.0%, 14.7%] |
-| Keywords + spaCy + LLM | 85.0% [79.3%, 90.4%] | 62.8% [56.4%, 69.0%] | 72.2% [67.1%, 76.9%] | 10.2% [6.0%, 14.7%] |
+| Keywords + spaCy + LLM | 85.1% [79.6%, 90.3%] | 65.2% [59.2%, 70.8%] | 73.8% [69.0%, 78.1%] | 10.6% [6.4%, 15.1%] |
 
 Held-out half only (32 adverts):
 
@@ -25,14 +25,14 @@ Held-out half only (32 adverts):
 | --- | --- | --- | --- | --- |
 | Keywords | 84.0% [73.3%, 93.8%] | 44.7% [35.6%, 54.1%] | 58.3% [49.1%, 66.7%] | 8.4% [2.8%, 15.1%] |
 | Keywords + spaCy | 84.0% [73.3%, 93.8%] | 44.7% [35.6%, 54.1%] | 58.3% [49.1%, 66.7%] | 8.4% [2.8%, 15.1%] |
-| Keywords + spaCy + LLM | 83.7% [75.0%, 92.2%] | 54.6% [45.6%, 64.2%] | 66.1% [58.3%, 73.8%] | 8.4% [2.8%, 15.1%] |
+| Keywords + spaCy + LLM | 83.5% [75.2%, 91.6%] | 57.4% [49.3%, 65.8%] | 68.1% [60.9%, 74.9%] | 9.2% [3.2%, 15.8%] |
 
 What one more gate changes, on the same adverts:
 
 | Change in points | Precision | Recall | F1 |
 | --- | --- | --- | --- |
 | Adding spaCy | -0.5 [-1.4, +0.0] | +0.0 [+0.0, +0.0] | -0.1 [-0.4, +0.0] |
-| Adding the LLM | +0.7 [-1.2, +2.5] | +9.0 [+5.6, +13.0] | +6.5 [+4.1, +9.6] |
+| Adding the LLM | +0.8 [-1.3, +2.8] | +11.4 [+8.0, +15.4] | +8.1 [+5.6, +11.3] |
 
 - **Best possible recall with the LLM gate**, if it never made a mistake:
   66.6% [60.7%, 72.0%]. The LLM only sees the terms spaCy hands it.
@@ -113,8 +113,8 @@ Run of 2026-12-25T22:42:02+00:00, split `all`.
 
 | Score | All cases |
 | --- | --- |
-| Precision of what the LLM adds | 89.7% [78.3%, 100.0%] |
-| Share of all skills only the LLM found | 9.0% [5.6%, 13.0%] |
+| Precision of what the LLM adds | 89.2% [79.2%, 100.0%] |
+| Share of all skills only the LLM found | 11.4% [8.0%, 15.4%] |
 | Replies that are not a list of strings | 0.0% [0.0%, 7.7%] |
 | Advice: no unsupported figure | 100.0% [80.6%, 100.0%] |
 | Advice: sponsorship rate not inverted | 100.0% [80.6%, 100.0%] |
