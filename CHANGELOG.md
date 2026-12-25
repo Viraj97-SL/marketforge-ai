@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `worker.py` reports every job to Telegram, and runs the weekly analysis, retraining and official statistics after ingest when they are overdue. Railway only ever started ingest. (SPEC-006)
 - Telegram alerts. Each worker job can run inside `monitored_run()`, which sends one message per run, reports crashes at once, and lists new problems found in the data and in the log. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to switch them on. (SPEC-006)
 - `python -m marketforge.monitoring check` runs the checks by hand, and `test-message` tests the bot. (SPEC-006)
 - Watchdog workflow: every hour it checks the API, the website and the age of the data from outside Railway. (SPEC-006)
@@ -34,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- `/health` no longer takes a failed ingest or a retraining run as fresh data. (SPEC-006)
 - Adzuna is searched again. Its searches could match nothing, and after three empty runs each one was dropped for good. Titles are now searched, with paging. Pay that Adzuna estimated is not stored. (SPEC-001)
 - Recruiter boards are searched again; every agency had been dropped for a low score. A recruiter advert that names no place is no longer counted as London. (SPEC-001)
 - A source that makes no requests at all is reported as failed, not as empty. (SPEC-001)
