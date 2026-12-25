@@ -133,11 +133,12 @@ jobs:
           jq -r '.[] | "::error file=\(.File),line=\(.StartLine)::\(.RuleID) in \(.File), commit \(.Commit)"' "$report"
           exit "$status"
 
-      # Resolves pyproject.toml to the versions an install today would get.
+      # Resolves pyproject.toml to the versions an install today would get. It uses this job's
+      # interpreter, because `--python-version 3.11` means 3.11.0 and picks older packages.
       - name: Audit dependencies
         if: ${{ !cancelled() }}
         run: |
-          uv pip compile --quiet --extra dev --python-version 3.11 pyproject.toml -o "$RUNNER_TEMP/requirements.txt"
+          uv pip compile --quiet --extra dev --python "$(command -v python)" pyproject.toml -o "$RUNNER_TEMP/requirements.txt"
           rm -f "$RUNNER_TEMP/audit.json"
           # pip-audit exits with 1 for any finding, so the next script decides.
           # If it crashed there is no report, and that script fails.
