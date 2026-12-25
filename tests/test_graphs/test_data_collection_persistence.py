@@ -9,16 +9,19 @@ from __future__ import annotations
 
 import os
 
+import httpx
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import Engine, make_url
 
+from marketforge.agents.data_collection import additional_agents as agents
 from marketforge.agents.graphs import data_collection as graph
+from marketforge.connectors.ats import Board
 from marketforge.memory import postgres as pg
 from marketforge.models.job import RawJob
 
 OLD = "2026-01-01T00:00:00"
-TABLES = ("job_skills", "jobs", "seen_jobs", "agent_state", "alert_log")
+TABLES = ("job_skills", "jobs", "seen_jobs", "agent_state", "alert_log", "company_boards")
 
 
 def job(job_id: str = "sb_new", title: str = "Machine Learning Engineer") -> RawJob:
@@ -131,3 +134,43 @@ async def test_sharp_drop_writes_one_alert_and_old_disabled_source_runs(db, monk
     assert "reed returned 1 jobs" in message
     health = store.load("data_collection_lead_v1", "data_collection")["adaptive_params"]
     assert health["source_health"]["reed"]["status"] == "ok"
+
+
+GREENHOUSE_COPY = {
+    "id": 7,
+    "title": "Machine Learning Engineer",
+    "location": {"name": "London, UK"},
+    "absolute_url": "https://job-boards.greenhouse.io/cleo/jobs/7",
+}
+ASHBY_COPY = {
+    "id": "a-7",
+    "title": "Machine Learning Engineer",
+    "location": "London",
+    "address": {"postalAddress": {"addressCountry": "United Kingdom"}},
+    "jobUrl": "https://jobs.ashbyhq.com/cleo-2/a-7",
+}
+
+
+async def test_job_on_both_of_a_companys_boards_is_stored_once(
+    db: tuple[Engine, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SPEC-003 AC-3. The two boards word the location differently, as real ones do."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.host)
+        posting = ASHBY_COPY if "ashby" in request.url.host else GREENHOUSE_COPY
+        return httpx.Response(200, json={"jobs": [posting]})
+
+    boards = (Board("greenhouse", "cleo", "Cleo"), Board("ashby", "cleo-2", "Cleo"))
+    monkeypatch.setattr(agents, "BOARDS", boards)
+    monkeypatch.setattr(agents, "_ATS_TRANSPORT", httpx.MockTransport(handler))
+    monkeypatch.setattr(graph, "_SCRAPER_FACTORY", {"ats_direct": agents.ATSDirectDeepAgent})
+    monkeypatch.setattr(graph, "_ALL_SOURCES", ["ats_direct"])
+    app = graph.build_data_collection_graph().compile()
+
+    for _ in range(2):  # and the next run does not add the second copy
+        await app.ainvoke({"run_id": "t"})
+
+    assert sorted(set(seen)) == ["api.ashbyhq.com", "boards-api.greenhouse.io"]
+    assert [row[0] for row in rows(db, "SELECT job_id FROM {p}jobs")] == ["gh_7"]

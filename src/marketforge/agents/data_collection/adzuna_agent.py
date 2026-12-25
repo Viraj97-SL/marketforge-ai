@@ -136,7 +136,7 @@ class AdzunaConnector(JobSourceConnector):
             salary_max=r.get("salary_max"),
             description=desc[:10_000],
             url=r.get("redirect_url", ""),
-            source="adzuna",
+            source="adzuna", found_by="feed",
             posted_date=posted,
             work_model=work_model,  # type: ignore[arg-type]
         )

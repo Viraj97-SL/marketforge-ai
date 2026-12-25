@@ -13,7 +13,8 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 _UK_COUNTRY = re.compile(
-    r"\b(?:united kingdom|great britain|england|scotland|wales|northern ireland)\b"
+    r"\b(?:united kingdom|great britain|(?<!new )england|scotland|(?<!new south )wales|"
+    r"northern ireland)\b"
     r"|\bU\.?K\b|(?-i:\bGBR?\b)",
     re.I,
 )

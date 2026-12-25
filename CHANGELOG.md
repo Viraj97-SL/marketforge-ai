@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
+- Recruitee, Teamtailor, Personio and SmartRecruiters job boards, with Wise, Version 1, Experian and Ubisoft on SmartRecruiters. (SPEC-003)
+- `market.company_boards` table. It is filled from the list in the code, and a board can be added or paused there without a release. (SPEC-003)
+- `market.jobs.found_by`: how each new job was found (`feed`, `page_data` or `ai_recipe`). Jobs stored earlier stay empty. (SPEC-003)
 - CI fails on new lint findings, known vulnerabilities, secrets in the Git history and, for a list of modules, type errors. Known findings are recorded in `scripts/ci/`. Dependabot opens grouped updates every week. (SPEC-002)
 - Daily spending limit for AI calls made by the API (`API_LLM_DAILY_BUDGET_USD`, default $1) and a time limit per call (`API_LLM_DEADLINE_S`, default 30 seconds). When either is reached, visitors get the standard advice. (SPEC-005)
 - One outcome per job source and run (`ok`, `empty`, `partial`, `blocked`, `failed`, `off`) with a reason, and an alert row when a source falls sharply. (SPEC-001)
@@ -13,6 +17,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Model check in `docs/evals/`. (SPEC-001)
 
 ### Changed
+- A company whose job board we read is no longer crawled as well. The crawl list goes from 35 pages to 4: 29 companies have a board, and the pages of Conjecture and Humanloop are gone. (SPEC-003)
 - CI no longer uploads coverage to Codecov, which always failed. The job summary shows the total and what it leaves out. (SPEC-002)
 - `POST /career/analyse` accepts only `junior`, `mid`, `senior` or `lead` as `experience_level`, and skills of up to 100 characters. Request bodies are limited to 64 KB, or 6 MB for CV uploads. (SPEC-005)
 - API summaries use low thinking and have an output limit. (SPEC-005)
@@ -23,6 +28,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
+- Places such as "New South Wales" and "New England" are no longer taken for the UK. (SPEC-003)
 - Career and CV summaries describe the match score as text similarity out of 100, not as a percentage of job postings. A CV report without job data no longer uses a placeholder score. (SPEC-005)
 - One slow AI call or CV upload no longer holds up other requests. (SPEC-005)
 - 90-day plan steps that begin with a number keep it. (SPEC-005)
@@ -41,5 +48,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused `google-generativeai` package. (SPEC-001)
 
 ### Security
+- XML job feeds that declare a DTD are refused, so they cannot read local files or expand entities. (SPEC-003)
 - Job links that are not `http` or `https` are dropped before storage. (SPEC-001)
 - Adzuna errors are logged by type only, because their text can include the API key. (SPEC-001)
