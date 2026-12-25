@@ -19,6 +19,7 @@ import json
 import pytest
 from datetime import date, datetime, timedelta
 from sqlalchemy import text
+from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module")
@@ -141,9 +142,9 @@ class TestHealthEndpoint:
         data = client.get("/api/v1/health").json()
         assert data["jobs_total"] >= 0
 
-    def test_only_a_successful_ingest_counts_as_fresh_data(self, client):
-        from sqlalchemy import text
+    def test_only_a_successful_ingest_counts_as_fresh_data(self, client: TestClient) -> None:
         from marketforge.memory.postgres import get_sync_engine
+
         before = client.get("/api/v1/health").json()["last_ingestion"]
         with get_sync_engine().begin() as conn:
             conn.execute(text("""
