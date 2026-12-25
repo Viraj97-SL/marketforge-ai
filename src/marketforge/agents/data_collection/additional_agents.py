@@ -25,6 +25,7 @@ from marketforge.config.settings import settings
 from marketforge.connectors.ats import BOARDS, Board, board_url, parse_board
 from marketforge.connectors.career_page import parse_career_page
 from marketforge.connectors.ids import stable_job_id
+from marketforge.connectors.page_fetcher import PageFetcher
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
@@ -316,14 +317,13 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
         company_yields: dict[str, int] = {}
         sem = asyncio.Semaphore(8)
 
-        headers = {"User-Agent": "Mozilla/5.0 (compatible; MarketForgeBot/0.1)"}
+        fetcher = PageFetcher()
 
-        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True, headers=headers) as client:
-            async def crawl_one(entry: dict) -> list[RawJob]:
-                async with sem:
-                    return await self._crawl_company(client, entry, strategy_log)
+        async def crawl_one(entry: dict) -> list[RawJob]:
+            async with sem:
+                return await self._crawl_company(fetcher, entry, strategy_log)
 
-            results = await asyncio.gather(*[crawl_one(e) for e in watchlist], return_exceptions=True)
+        results = await asyncio.gather(*[crawl_one(e) for e in watchlist], return_exceptions=True)
 
         for entry, result in zip(watchlist, results):
             if isinstance(result, list):
@@ -333,19 +333,19 @@ class CareerPagesDeepCrawlerAgent(DeepAgent):
         parse_rate = sum(1 for v in company_yields.values() if v > 0) / max(len(watchlist), 1)
         return {"jobs": all_jobs, "company_yields": company_yields, "parse_rate": parse_rate}
 
-    async def _crawl_company(self, client: httpx.AsyncClient, entry: dict, strategy_log: dict) -> list[RawJob]:
+    async def _crawl_company(self, fetcher: PageFetcher, entry: dict, strategy_log: dict) -> list[RawJob]:
         company = entry.get("company", "Unknown")
         url     = entry.get("careers_url", "")
         stage   = entry.get("stage", "unknown")
         if not url:
             return []
         try:
-            resp = await client.get(url)
-            record_status(resp.status_code, company)
-            if resp.status_code != 200:
+            page = await fetcher.get(url)
+            record_status(page.status, company)
+            if page.status != 200:
                 return []
             jobs, strategy = parse_career_page(
-                resp.text, url, company=company, source="career_pages", id_prefix="cp", stage=stage,
+                page.text, url, company=company, source="career_pages", id_prefix="cp", stage=stage,
             )
             if jobs:
                 strategy_log[company] = strategy

@@ -17,13 +17,13 @@ import re
 from datetime import date
 from typing import Any
 
-import httpx
 import structlog
 
 from marketforge.agents.base import DeepAgent
 from marketforge.agents.data_collection.source_health import record_error, record_missing_key, record_status
 from marketforge.config.settings import settings
 from marketforge.connectors.career_page import parse_career_page
+from marketforge.connectors.page_fetcher import PageFetcher
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
@@ -151,13 +151,9 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
         all_jobs: list[RawJob] = []
         new_companies: list[dict] = []
 
-        async with httpx.AsyncClient(
-            timeout=12.0,
-            follow_redirects=True,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; MarketForgeBot/0.1)"},
-        ) as http:
-            tasks = [self._probe_careers(http, c) for c in top_candidates]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
+        fetcher = PageFetcher()
+        tasks = [self._probe_careers(fetcher, c) for c in top_candidates]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
 
         for company, result in zip(top_candidates, results):
             if isinstance(result, list) and result:
@@ -202,17 +198,17 @@ class FundingNewsDeepDiscoveryAgent(DeepAgent):
         return min(hits / 3.0, 1.0)
 
     async def _probe_careers(
-        self, client: httpx.AsyncClient, company: dict
+        self, fetcher: PageFetcher, company: dict
     ) -> list[RawJob]:
         """Probe career page paths for the company, return AI/ML jobs found."""
         website = company["website"]
         for path in _CAREER_PATHS:
             url = f"{website.rstrip('/')}{path}"
             try:
-                resp = await client.get(url)
-                if resp.status_code == 200 and len(resp.content) > 300:
+                page = await fetcher.get(url)
+                if page.status == 200 and len(page.text) > 300:
                     jobs, _ = parse_career_page(
-                        resp.text, url, company=company["company"], source="funding_news",
+                        page.text, url, company=company["company"], source="funding_news",
                         id_prefix="fn", stage="recently_funded",
                     )
                     if jobs:
