@@ -22,6 +22,7 @@ from pathlib import Path
 
 os.environ["LANGCHAIN_TRACING_V2"] = "false"  # keep eval traffic out of tracing
 
+from marketforge.agents.user_insights.figures import salary_text, share_text
 from marketforge.agents.user_insights.lead_agent import _CAREER_SYSTEM, _CAREER_USER
 from marketforge.config.settings import settings
 from marketforge.llm import make_llm, response_text
@@ -121,11 +122,10 @@ def career_prompt(case: tuple) -> str:
         target_role=role,
         experience_level=level,
         market_skills=MARKET_SKILLS,
-        p25=p25,
-        p50=p50,
-        p75=p75,
-        sal_n=n,
-        sponsorship_pct=sponsor,
+        salaries=salary_text(
+            {"salary_p25": p25, "salary_p50": p50, "salary_p75": p75, "salary_sample_size": n}
+        ),
+        sponsorship=share_text(sponsor / 100),
         skill_gaps=gaps,
     )
 
