@@ -18,7 +18,7 @@
 ### A. Protect production
 - [x] **T1. Backend CI** (FR-6, FR-8). Install the pinned requirements, import the API and the worker, run the tests, and compare `api/` with the pinned core commit. Repair stale tests without weakening them, and list each one changed. Tests: AC-4, AC-6.
 - [x] **T2. Frontend CI** (FR-7). Type check, lint and build. Tests: AC-5.
-- [ ] **T3. Railway waits for CI** (FR-12). **Owner turns the setting on.** I then push a branch-only test and confirm the next release waited. Tests: AC-9.
+- [x] **T3. Railway waits for CI** (FR-12). On for both services since 2026-12-25. The next release started building only after CI had finished: CI ended at 20:04:51 UTC, and the 62-second deployment went live at 20:05:58. Not tried with a failing test, because that means merging a fault to `master`. Tests: AC-9 (in part).
 
 ### B. Checks that mean something
 - [x] **T4. Lint baseline** (FR-1, FR-3). Record today's findings per file and rule. New ones fail. Run `mypy --strict` on the listed modules. Tests: AC-1.
@@ -31,9 +31,9 @@
 - [x] **T9. Dependabot** (FR-11). Weekly and grouped, with security updates at once.
 
 ### D. Finish
-- [ ] **T10. Release check** (FR-14). A workflow that calls the live site after each release. It also confirms that www.marketforge.digital may call the API. Tests: AC-10.
+- [x] **T10. Release check** (FR-14). A workflow that calls the live site after each release. It also confirms that www.marketforge.digital may call the API, and that the address without www works. It runs in the backend and frontend repositories, from one script in the backend. Tests: AC-10.
 - [ ] **T11. Formatting commit** (FR-2), listed in `.git-blame-ignore-revs`.
-- [ ] **T12. Branch protection** (FR-13), with the owner override. Update `sync-repos.sh` if it needs a pull request.
+- [x] **T12. Branch protection** (FR-13), with the owner override. `sync-repos.sh` still works for the owner, because the override covers its push. Done before T11, which waits for the open branches.
 
 ## Test plan
 
