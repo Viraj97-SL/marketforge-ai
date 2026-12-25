@@ -24,23 +24,27 @@ def make_llm(
     agent_name: str,
     department: str,
     tracker: CostTracker | None = None,
+    max_retries: int | None = None,
+    **limits: Any,
 ) -> BaseChatModel:
     """
     Build a Gemini chat model with cost tracking attached.
 
     Gemini 3.x deprecates temperature, top_p and top_k, so none are set. When no
     tracker is given, usage goes to the one activated by use_cost_tracker().
+    Extra limits such as max_output_tokens are passed to the client.
     """
     # Imported here because it is slow to load and most API requests never need it.
     from langchain_google_genai import ChatGoogleGenerativeAI
 
-    model = settings.llm.fast_model if tier == "fast" else settings.llm.deep_model
+    model = settings.llm.model_for(tier)
     return ChatGoogleGenerativeAI(
         model=model,
         google_api_key=settings.llm.gemini_api_key,
-        max_retries=settings.llm.max_retries,
+        max_retries=settings.llm.max_retries if max_retries is None else max_retries,
         timeout=settings.llm.request_timeout_s,
         callbacks=[CostTrackerCallback(tracker, agent_name, department, model)],
+        **limits,
     )
 
 

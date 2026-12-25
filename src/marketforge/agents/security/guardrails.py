@@ -120,6 +120,17 @@ def _log_security_event(
 
 # ── Public interface ──────────────────────────────────────────────────────────
 
+def clean_prompt_value(value: str) -> str:
+    """
+    Make one user value safe to place on a single line of a prompt.
+
+    Removes personal data and collapses all whitespace, so the value cannot
+    start a new line that reads as a section of the prompt.
+    """
+    scrubbed, _ = _scrub_pii(" ".join(value.split()))
+    return scrubbed
+
+
 class SecurityValidationResult:
     """Immutable result object returned by validate_input()."""
     __slots__ = ("allowed", "sanitised_text", "threat_score", "rejection_reason", "pii_found")
