@@ -20,7 +20,6 @@ import pytest
 from datetime import date, datetime, timedelta
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from starlette.testclient import TestClient
 
 
 @pytest.fixture(scope="module")
