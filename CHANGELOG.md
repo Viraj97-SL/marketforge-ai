@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- AI-assisted scraper for company careers pages without a job feed, off by default. A model writes a small recipe of CSS selectors once, and ordinary code reads the jobs with it. A job that cannot be found on the page goes to `market.quarantined_jobs`. Settings: `AI_SCRAPER_ENABLED`, `AI_SCRAPER_REPORT_ONLY` (on by default) and `AI_SCRAPER_RUN_CAP_USD` ($0.50). (SPEC-003)
+- `needs_browser` outcome for pages whose jobs are loaded by JavaScript, so that they are not reported as empty. `find_boards` counts them. (SPEC-003)
 - Job-board finder. It reads a company's website, detects a supported job system, and accepts the board only when its feed answers and the company name matches. Doubtful matches wait as `pending` in `market.company_boards`. Startups from funding news go through it. `BOARD_FINDER_ENABLED=false` switches it off. (SPEC-003)
 - A board that is gone (404) on at least 4 checks over 14 days is marked `lost`, and the finder looks for a new one. Other errors, such as 503, do not count. (SPEC-003)
 - Command to look up a list of companies: `python -m marketforge.agents.data_collection.find_boards`. It stores nothing without `--save`. (SPEC-003)
