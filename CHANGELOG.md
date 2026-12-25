@@ -21,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Career and CV summaries describe the match score as text similarity out of 100, not as a percentage of job postings. A CV report without job data no longer uses a placeholder score. (SPEC-005)
 - One slow AI call or CV upload no longer holds up other requests. (SPEC-005)
 - 90-day plan steps that begin with a number keep it. (SPEC-005)
 - Career summaries no longer quote a match score when there are no postings to compare. (SPEC-005)
