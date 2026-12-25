@@ -52,7 +52,7 @@ dependencies = [
     "openpyxl>=3.1.0",             # ONS ASHE salary benchmark .xlsx parsing
 
     # ── Persistence ──────────────────────────────────────────────────────────
-    "sqlalchemy[asyncio]>=2.0.0,<2.1",
+    "sqlalchemy[asyncio]>=2.0.0,<2.2",
     "asyncpg>=0.29.0",
     "psycopg2-binary>=2.9.0",
     "psycopg[binary]>=3.2.0",              # psycopg3 — required by AsyncPostgresSaver
