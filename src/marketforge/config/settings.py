@@ -92,6 +92,40 @@ class ObservabilitySettings(BaseSettings):
     mlflow_tracking_uri:  str  = Field(default="http://localhost:5001", validation_alias="MLFLOW_TRACKING_URI")
 
 
+class ApiSettings(BaseSettings):
+    """
+    Limits and secrets of the public API. Names start with API_ unless given.
+
+    Rates count requests per client address. The website renders on its server,
+    so all its visitors can share one address: raise the market and jobs rates
+    with that in mind.
+    """
+    model_config = SettingsConfigDict(env_prefix="API_", env_file=_ENV_FILE, extra="ignore")
+
+    rate_health_per_minute:  int = Field(default=60,  ge=1)
+    rate_market_per_minute:  int = Field(default=100, ge=1)
+    rate_jobs_per_minute:    int = Field(default=60,  ge=1)
+    rate_career_per_minute:  int = Field(default=5,   ge=1)
+    rate_career_per_day:     int = Field(default=20,  ge=1)
+    rate_cv_per_hour:        int = Field(default=3,   ge=1)
+    rate_metrics_per_minute: int = Field(default=10,  ge=1)
+    rate_other_per_minute:   int = Field(default=100, ge=1)
+
+    # CV files are read in a separate process with these limits.
+    cv_max_pages:       int   = Field(default=20,  ge=1)
+    cv_parse_timeout_s: float = Field(default=15., gt=0)
+    cv_parse_memory_mb: int   = Field(default=512, ge=128)
+
+    db_statement_timeout_s: float = Field(default=5., gt=0)
+    health_cache_s:         float = Field(default=10., ge=0)
+    security_log_days:      int   = Field(default=30, ge=1)
+
+    # /metrics answers 404 while this is empty.
+    metrics_token: str = Field(default="", validation_alias="METRICS_TOKEN")
+    # Any long random text. See marketforge.utils.ip_hash for what happens without it.
+    ip_hash_key:   str = Field(default="", validation_alias="IP_HASH_KEY")
+
+
 class Settings(BaseSettings):
     """Master settings — composes all sub-configs."""
     model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")
@@ -100,6 +134,7 @@ class Settings(BaseSettings):
     sources: SourceSettings  = Field(default_factory=SourceSettings)
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
     email:   EmailSettings   = Field(default_factory=EmailSettings)
+    api:     ApiSettings     = Field(default_factory=ApiSettings)
     obs:     ObservabilitySettings = Field(default_factory=ObservabilitySettings)
 
     database_url:      str = Field(

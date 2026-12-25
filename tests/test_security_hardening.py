@@ -192,6 +192,18 @@ class TestRedactSecrets:
         for field in event.keys() - {"event"}:
             assert out[field] == "[REDACTED]", field
 
+    def test_redacts_adzuna_credentials(self) -> None:
+        from marketforge.utils.logger import redact_secrets
+        event = {
+            "event": "GET https://api.adzuna.com/v1/jobs?app_id=ID123&app_key=KEY456&what=ml",
+            "adzuna_app_id": "ID123", "APP_KEY": "KEY456",
+            "error": "{'app_id': 'ID123', 'app_key': 'KEY456', 'what': 'ml'}",
+            "line": "ADZUNA_APP_KEY=KEY456",
+        }
+        out = redact_secrets(None, "info", event)
+        assert "ID123" not in str(out) and "KEY456" not in str(out)
+        assert "&what=ml" in out["event"] and "'what': 'ml'" in out["error"]
+
     def test_keeps_non_secret_fields(self):
         from marketforge.utils.logger import redact_secrets
         event = {

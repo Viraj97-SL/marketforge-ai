@@ -17,6 +17,9 @@ _SECRET_SEGMENTS = frozenset({
     "password", "passwd", "secret", "token", "apikey", "authorization", "credential", "credentials",
 })
 
+# Two-word names, matched anywhere in the field name (e.g. `adzuna_app_id`).
+_SECRET_NAMES = ("api_key", "app_key", "app_id")
+
 # Secrets embedded in free text (event strings, error messages, tracebacks).
 # Each pattern keeps group "keep" and replaces the rest of the match.
 _TEXT_SECRET_PATTERNS = (
@@ -26,6 +29,10 @@ _TEXT_SECRET_PATTERNS = (
     re.compile(
         r"(?P<keep>[?&](?:key|api_key|apikey|token|access_token|password)=)[^&\s\"']+",
         re.IGNORECASE,
+    ),
+    # app_id=… / 'app_key': '…'  (Adzuna sends both in the URL)
+    re.compile(
+        r"(?P<keep>(?<![a-z0-9])app_?(?:key|id)[\"']?\s*[=:]\s*[\"']?)[^&\s\"',}]+", re.IGNORECASE
     ),
     # Authorization: Bearer …
     re.compile(r"(?P<keep>\bBearer\s+)[A-Za-z0-9._~+/=-]+", re.IGNORECASE),
@@ -37,7 +44,9 @@ _QUIET_STDLIB_LOGGERS = ("httpx", "httpcore", "urllib3")
 
 def _is_secret_field(name: str) -> bool:
     lowered = name.lower()
-    return "api_key" in lowered or not _SECRET_SEGMENTS.isdisjoint(lowered.split("_"))
+    if any(name in lowered for name in _SECRET_NAMES):
+        return True
+    return not _SECRET_SEGMENTS.isdisjoint(lowered.split("_"))
 
 
 def _redact_text(text: str) -> str:
