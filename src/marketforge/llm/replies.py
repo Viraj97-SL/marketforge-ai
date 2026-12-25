@@ -74,17 +74,30 @@ def parse_reply(raw: str, shape: type[T]) -> T | None:
         return None
 
 
+def _found_in(name: str, offered: list[str]) -> str | None:
+    """`name` as an offered term spells it: the whole term, or whole words inside it."""
+    words = r"\s+".join(re.escape(word) for word in name.split())
+    if not words:
+        return None
+    whole = re.compile(words, re.I)
+    if exact := next((term for term in offered if whole.fullmatch(term.strip())), None):
+        return exact
+    # "C" is not in "C++" and "Node" is not in "Node.js"
+    inside = re.compile(rf"(?<![\w+#.]){words}(?![\w+#]|\.\w)", re.I)
+    return next((found[0] for term in offered if (found := inside.search(term))), None)
+
+
 def chosen_from(names: list[str] | None, offered: list[str]) -> list[str] | None:
     """
-    The offered terms that a reply picked, or None if it holds anything else.
+    The offered terms that a reply picked, or None if it picked none of them.
 
-    Differences in case and spacing are allowed. The result always has the
-    offered spelling, so a reply cannot introduce text of its own.
+    A model may shorten "experience with AWS" to "AWS". Names that were not offered
+    are dropped, so a reply cannot introduce text of its own. The result has the
+    offered spelling. An empty reply is an answer: none of the terms is a skill.
     """
     if names is None:
         return None
-    by_name = {" ".join(term.split()).casefold(): term for term in offered}
-    picked = [by_name.get(" ".join(name.split()).casefold()) for name in names]
-    if None in picked:
+    picked = [term for name in names if (term := _found_in(name, offered)) is not None]
+    if names and not picked:
         return None
-    return list(dict.fromkeys(term for term in picked if term is not None))
+    return list(dict.fromkeys(picked))
