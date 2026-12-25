@@ -71,6 +71,9 @@ class PipelineSettings(BaseSettings):
     dedup_hash_ttl_days:    int   = 30    # Redis dedup cache TTL
     llm_cache_ttl_days:     int   = 14    # LLM result cache TTL
     snapshot_cache_ttl_s:   int   = 21600 # 6 hours
+    # POSTINGS_METHOD: how published figures are counted (SPEC-004). Method 2 is not
+    # built yet, so 2 only logs a warning at startup.
+    postings_method: int = Field(default=1, ge=1, le=2)
 
 
 class EmailSettings(BaseSettings):

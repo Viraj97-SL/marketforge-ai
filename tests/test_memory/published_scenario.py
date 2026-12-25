@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import uuid
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -284,7 +285,9 @@ def _replies() -> dict[str, Any]:
 
     from api.main import app
 
-    client = TestClient(app, raise_server_exceptions=False)
+    # Each round is a new visitor, because the API allows 100 requests a minute for each.
+    visitor = {"X-Forwarded-For": f"test-{uuid.uuid4()}"}
+    client = TestClient(app, raise_server_exceptions=False, headers=visitor)
     replies = {}
     for path in ENDPOINTS:
         answer = client.get(f"/api/v1/{path}")

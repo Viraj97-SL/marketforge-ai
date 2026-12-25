@@ -19,7 +19,7 @@ def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
     engine, prefix = db
     monkeypatch.setattr(analysis, "get_sync_engine", lambda: engine)
     with engine.begin() as conn:
-        for table in scenario.TABLES:
+        for table in (*scenario.TABLES, "job_sources", "job_weeks", "backfill_log"):
             conn.execute(text(f"DELETE FROM {prefix}{table}"))
     scenario.collect(engine, prefix)
     return db
@@ -29,3 +29,16 @@ def test_everything_published_is_the_same_as_before(week: Db) -> None:
     before = json.loads(scenario.GOLDEN.read_text())
     scenario.analyse()
     assert scenario.published(*week) == before
+
+
+def test_the_new_records_do_see_the_difference(week: Db) -> None:
+    """The scenario would prove nothing if the two methods agreed on it."""
+    engine, prefix = week
+    with engine.connect() as conn:
+        bases = {
+            row[0]: row[1]
+            for row in conn.execute(
+                text(f"SELECT salary_basis, COUNT(*) FROM {prefix}jobs GROUP BY salary_basis")
+            )
+        }
+    assert min(bases[b] for b in ("source_field", "advert_text", "estimated", "unverified")) > 0
