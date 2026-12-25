@@ -15,9 +15,7 @@
     "unformatted": 1
   },
   "src/marketforge/agents/data_collection/adzuna_agent.py": {
-    "E501": 3,
-    "F401": 2,
-    "I001": 1,
+    "E501": 1,
     "SIM105": 1,
     "unformatted": 1
   },
@@ -137,7 +135,6 @@
     "E501": 13,
     "F401": 1,
     "F841": 4,
-    "I001": 2,
     "SIM102": 1,
     "unformatted": 1
   },
@@ -234,13 +231,11 @@
     "B905": 1,
     "E501": 2,
     "F401": 1,
-    "I001": 1,
     "unformatted": 1
   },
   "src/marketforge/cv/gap_analyser.py": {
     "ANN001": 1,
     "E501": 6,
-    "I001": 2,
     "N806": 1,
     "unformatted": 1
   },
@@ -464,7 +459,7 @@
     "ANN001": 5,
     "ANN002": 1,
     "ANN003": 1,
-    "ANN201": 9,
+    "ANN201": 6,
     "ANN202": 3,
     "ANN204": 1,
     "E501": 4,

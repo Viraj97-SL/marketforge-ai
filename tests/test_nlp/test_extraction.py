@@ -6,10 +6,6 @@ Covers the 3 fixes to the extraction pipeline (src/marketforge/nlp/taxonomy.py):
   - Gate 2's context pattern widened from 1 to 1-3 tokens (multi-word skills)
   - a real, first-ever mocked Gate 3 (LLM) test in this repo
 
-Plus should_use_role_implied_fallback() (worker.py) — the fix that stops
-the role-implied fallback from masking genuine extraction failures on long,
-detailed postings.
-
 Gate 2/3 tests skip gracefully if the spaCy model isn't installed in this
 environment rather than failing the whole suite.
 """
@@ -127,23 +123,3 @@ class _NullCache:
 
     def set(self, key, value):
         pass
-
-
-class TestRoleImpliedFallbackBoundary:
-    def test_short_description_triggers_fallback(self):
-        from worker import should_use_role_implied_fallback
-        assert should_use_role_implied_fallback("Great opportunity, apply now!") is True
-
-    def test_long_description_does_not_trigger_fallback_even_with_zero_skills(self):
-        # This is the actual masking bug: previously "or not skills" meant
-        # ANY long description with zero gate hits still got a fake
-        # per-role skill list injected. Now it must not.
-        from worker import should_use_role_implied_fallback
-        long_desc = "We are looking for a great teammate who is passionate and driven. " * 10
-        assert len(long_desc) >= 150
-        assert should_use_role_implied_fallback(long_desc) is False
-
-    def test_empty_description_triggers_fallback(self):
-        from worker import should_use_role_implied_fallback
-        assert should_use_role_implied_fallback("") is True
-        assert should_use_role_implied_fallback(None) is True

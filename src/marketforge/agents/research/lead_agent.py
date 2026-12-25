@@ -16,6 +16,8 @@ import structlog
 
 from marketforge.agents.base import DeepAgent
 from marketforge.memory.postgres import get_sync_engine
+from marketforge.memory.ranking import ranked
+from marketforge.memory.skill_rows import found_skills
 
 logger = structlog.get_logger(__name__)
 
@@ -72,7 +74,7 @@ class arXivMonitorAgent(DeepAgent):
 
         # Build queries from trending skills
         queries = [f"ti:{skill.replace(' ','+')}+AND+cat:cs.LG"
-                   for skill in list(top_skills.keys())[:5]]
+                   for skill in list(ranked(top_skills))[:5]]
         # Always include broad AI queries
         queries += [f"cat:{cat}" for cat in self._CATEGORIES[:3]]
 
@@ -267,7 +269,7 @@ class EmergingTechSignalAgent(DeepAgent):
         from sqlalchemy import text
         engine = get_sync_engine()
         rs_t   = "research_signals" if engine.dialect.name == "sqlite" else "market.research_signals"
-        sk_t   = "job_skills"       if engine.dialect.name == "sqlite" else "market.job_skills"
+        sk_t   = found_skills(engine.dialect.name == "sqlite")
 
         # Techniques in research but not yet in JDs
         with engine.connect() as conn:
@@ -290,7 +292,7 @@ class EmergingTechSignalAgent(DeepAgent):
                     continue
                 like_clause = " OR ".join(f"LOWER(skill) LIKE '%{kw}%'" for kw in keywords[:3])
                 found = conn.execute(text(f"""
-                    SELECT MIN(extracted_at) FROM {sk_t}
+                    SELECT MIN(extracted_at) FROM {sk_t} s
                     WHERE {like_clause}
                 """)).scalar()
                 if found:

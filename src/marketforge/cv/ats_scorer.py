@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 import structlog
 
 from marketforge.cv.parser import ParsedCV
+from marketforge.memory.skill_rows import found_skills
 
 logger = structlog.get_logger(__name__)
 
@@ -202,14 +203,16 @@ def _score_keywords(
     """
     try:
         import json
-        from marketforge.memory.postgres import get_sync_engine
+
         from sqlalchemy import text
+
+        from marketforge.memory.postgres import get_sync_engine
 
         engine    = get_sync_engine()
         is_sqlite = engine.dialect.name == "sqlite"
         role_cat  = _normalise_role(target_role)
         jobs_t    = "jobs"      if is_sqlite else "market.jobs"
-        skills_t  = "job_skills" if is_sqlite else "market.job_skills"
+        skills_t  = found_skills(is_sqlite)
         snap_t    = "weekly_snapshots" if is_sqlite else "market.weekly_snapshots"
 
         market_top: list[str] = []

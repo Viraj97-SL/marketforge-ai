@@ -25,8 +25,10 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from marketforge.agents.graphs.states import UserInsightsState
 from marketforge.agents.user_insights.figures import NOT_AVAILABLE, salary_text, share_text
+from marketforge.agents.user_insights.wording import risky_words
 from marketforge.agents.user_insights.lead_agent import UserInsightsLeadAgent
 from marketforge.agents.graphs.security import run_security_check
+from marketforge.memory.ranking import ranked
 
 logger = structlog.get_logger(__name__)
 
@@ -153,7 +155,7 @@ async def compute_gaps(state: UserInsightsState) -> dict:
         snapshot = {}  # no figures rather than made-up ones
 
     # Compute skill gaps — ranked by market demand
-    top_skills    = list(snapshot.get("top_skills", {}).keys())
+    top_skills    = list(ranked(snapshot.get("top_skills")))
     skill_gaps    = [
         {"skill": s, "priority": i + 1, "market_rank": i + 1}
         for i, s in enumerate(top_skills[:20])
@@ -233,7 +235,7 @@ async def synthesise_narrative(state: UserInsightsState) -> dict:
     sector_fit  = state.get("sector_fit",  [])
     snapshot    = state.get("market_snapshot", {})
 
-    top_skills = list(snapshot.get("top_skills", {}).keys())[:8]
+    top_skills = list(ranked(snapshot.get("top_skills")))[:8]
 
     _SYSTEM = """You are a UK AI job market career advisor. Give specific, actionable advice
 grounded ONLY in the structured data provided. Never mention specific company names.
@@ -299,8 +301,7 @@ async def output_guard(state: UserInsightsState) -> dict:
     """
     narrative = state.get("career_narrative", "")
 
-    risky_terms = ["age", "young", "old", "male", "female", "nationality", "accent", "religion"]
-    flagged = [t for t in risky_terms if t in narrative.lower()]
+    flagged = risky_words(narrative)
 
     if flagged:
         logger.warning("user_insights.discriminatory_language", terms=flagged)

@@ -38,6 +38,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Model check in `docs/evals/`. (SPEC-001)
 
 ### Changed
+- Rising and declining skills compare each skill's share of adverts between two recorded weeks. The lists stay empty until the week of 18 January 2027, the first with a comparable week before it. (SPEC-007)
+- The skill list has about 80 more common tools. Words such as "Ray", "rest" or "excel" count as skills only in their usual spelling and next to a skill or a phrase like "experience with". "Alignment" alone no longer counts as AI safety. (SPEC-007)
+- Job titles: graduate, apprentice, trainee, intern and mid-level are recognised, and "lead generation" is not a lead. (SPEC-007)
 - API errors have one form: `detail` (a fixed message), `code` and `request_id`. Rate-limit replies are JSON and have `Retry-After`. (SPEC-005)
 - `POST /career/analyse` allows 5 requests a minute instead of 10. (SPEC-005)
 - CV files are limited to 20 pages and are read in a separate process, with at most 15 seconds and 512 MB. The CV rate limit is applied before the upload is read. (SPEC-005)
@@ -63,6 +66,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Skills guessed from the job's role are no longer stored or counted. Adverts with a very short text used to get a fixed list, such as NumPy and Matplotlib for every data scientist. Stored guesses stay in the table and are left out of every figure. (SPEC-007)
+- Almost every skill was listed as rising, because refreshed adverts left the week before nearly empty. (SPEC-007)
+- "Top" skills in career advice, reports and `/market/trending` were the first in PostgreSQL's key order, not the most frequent. (SPEC-007)
+- One wrong model reply made a term count as a known skill until the restart. (SPEC-007)
+- The check for discriminatory words in career advice reacted to "language" and "leverage". (SPEC-007)
 - `scripts/bootstrap.py` fills the skill taxonomy on PostgreSQL, where it inserted nothing, and exits with 1 when the database or the taxonomy is not ready. (SPEC-005)
 - The quality check of model outputs runs again; its prompt could not be built. (SPEC-005)
 - Startup adds every missing table, column and index on SQLite and PostgreSQL, and stops with an error that names what it could not add. Before, failures were hidden, and on SQLite no column was ever added. (SPEC-004)

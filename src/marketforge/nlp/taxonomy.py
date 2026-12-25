@@ -19,6 +19,9 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from marketforge.nlp.more_skills import MORE_SKILLS
+from marketforge.nlp.ordinary_words import Match, is_ordinary_word, without_ordinary_words
+
 if TYPE_CHECKING:
     from marketforge.models.job import RawJob, RoleCategory
 
@@ -116,7 +119,8 @@ SKILL_TAXONOMY: list[dict] = [
     {"canonical": "Java",           "aliases": ["java"],                                  "category": "language"},
     {"canonical": "Go",             "aliases": ["golang", "go programming", "go lang"],   "category": "language"},
     {"canonical": "Rust",           "aliases": ["rust"],                                  "category": "language"},
-    {"canonical": "C++",            "aliases": ["c++", "cpp", "c plus plus"],             "category": "language"},
+    {"canonical": "C++",            "aliases": ["c++", "cpp", "c plus plus", "c++11", "c++14", "c++17", "c++20", "c++23"],
+     "category": "language"},
     {"canonical": "Julia",          "aliases": ["julia"],                                 "category": "language"},
 
     # ── Cloud ──────────────────────────────────────────────────────────────────
@@ -153,7 +157,7 @@ SKILL_TAXONOMY: list[dict] = [
     {"canonical": "Multi-agent systems","aliases": ["multi-agent", "agentic ai", "agent frameworks"], "category": "ai_concept"},
     {"canonical": "Reinforcement learning","aliases": ["reinforcement learning", "rl", "deep rl", "ppo", "dqn"], "category": "ai_concept"},
     {"canonical": "Federated learning","aliases": ["federated learning"],                "category": "ai_concept"},
-    {"canonical": "AI safety",      "aliases": ["ai safety", "alignment", "ai alignment", "red teaming"], "category": "ai_concept"},
+    {"canonical": "AI safety",      "aliases": ["ai safety", "ai alignment", "red teaming"], "category": "ai_concept"},
     {"canonical": "MLOps",          "aliases": ["mlops", "ml operations"],                "category": "ai_concept"},
     {"canonical": "A/B testing",    "aliases": ["a/b testing", "ab testing", "experimentation"], "category": "data_science"},
     {"canonical": "Causal inference","aliases": ["causal inference", "causality"],        "category": "data_science"},
@@ -162,10 +166,13 @@ SKILL_TAXONOMY: list[dict] = [
     {"canonical": "Computer Vision","aliases": ["computer vision", "image recognition", "object detection"], "category": "ai_domain"},
     {"canonical": "Speech recognition","aliases": ["speech recognition", "asr", "whisper"], "category": "ai_domain"},
     {"canonical": "Generative AI",  "aliases": ["generative ai", "genai", "gen-ai", "gen ai"], "category": "ai_domain"},
+    *MORE_SKILLS,
 ]
 
 
 _COMPOUND_SPLIT_RE = re.compile(r"\s*(?:/|,|&|\band\b)\s*", re.I)
+# A slash usually separates two skills ("AWS/GCP"). In these it is part of the name.
+_ONE_NAME_WITH_SLASH_RE = re.compile(r"(?:A/B|CI/CD|I/O|PL/SQL|TCP/IP|UI/UX|UX/UI)(?: \w+)?", re.I)
 
 
 def split_compound_term(term: str) -> list[str]:
@@ -176,6 +183,8 @@ def split_compound_term(term: str) -> list[str]:
     treated as a single unmatched "skill". A plain term with no separator
     returns unchanged as a one-item list.
     """
+    if _ONE_NAME_WITH_SLASH_RE.fullmatch(term.strip()):
+        return [term]
     parts = [p.strip() for p in _COMPOUND_SPLIT_RE.split(term) if p.strip()]
     return parts if len(parts) > 1 else [term]
 
@@ -198,6 +207,7 @@ class SkillTaxonomy:
     def __init__(self) -> None:
         self._canonical_map: dict[str, str] = {}   # alias_lower → canonical
         self._category_map:  dict[str, str] = {}   # canonical  → category
+        self._learned:       dict[str, str] = {}   # normalised → first spelling the LLM gave
         self._processor = None
         self._load()
 
@@ -238,8 +248,9 @@ class SkillTaxonomy:
             return []
 
         if self._processor is not None:
-            found = self._processor.extract_keywords(text, span_info=False)
-            return [(skill, self._category_map.get(skill, "general")) for skill in set(found)]
+            matches = [Match(*m) for m in self._processor.extract_keywords(text, span_info=True)]
+            found = {m.skill for m in without_ordinary_words(text, matches)}
+            return [(skill, self._category_map.get(skill, "general")) for skill in found]
 
         # Fallback: simple substring matching
         text_lower = text.lower()
@@ -263,14 +274,15 @@ class SkillTaxonomy:
         canonical instead of accumulating as separate "skills". Used for Gate 3
         (LLM) output that doesn't resolve to an existing canonical — Gates 1/2
         never need this since they only ever emit already-canonical names.
+
+        resolve() does not know these terms. Otherwise one wrong reply would make
+        Gate 2 return the term for every later advert without asking again.
         """
-        normalised = _normalise_term(term)
-        existing = self._canonical_map.get(normalised)
-        if existing:
-            return existing
-        self._canonical_map[normalised] = term
-        self._category_map.setdefault(term, category)
-        return term
+        if known := self.resolve(term):
+            return known
+        first = self._learned.setdefault(_normalise_term(term), term)
+        self._category_map.setdefault(first, category)
+        return first
 
     @property
     def all_canonical(self) -> list[str]:
@@ -453,7 +465,8 @@ def extract_skills(text: str, run_llm_gate: bool = True) -> dict[str, list[tuple
     results["gate1"] = [(skill, cat, "gate1", 1.0) for skill, cat in g1]
 
     # Gate 2: spaCy
-    g2_tokens = _spacy.extract(text, found_canonicals)
+    # Gate 1 has already judged words such as "Ray" by what stands next to them.
+    g2_tokens = [t for t in _spacy.extract(text, found_canonicals) if not is_ordinary_word(t)]
     for token in g2_tokens:
         canonical = _taxonomy.resolve(token)
         if canonical and canonical not in found_canonicals:
@@ -622,12 +635,17 @@ def extract_salary(text: str) -> tuple[float | None, float | None]:
 
 # ── Role Classifier ────────────────────────────────────────────────────────────
 _ROLE_PATTERNS: list[tuple[re.Pattern, str]] = [
+    (re.compile(r"\b(?:ai|ml|llm)\b.*\bproduct\s+(?:manager|owner)|"
+                r"\bproduct\s+(?:manager|owner)\b.*\b(?:ai|ml|llm|machine\s+learning)\b",
+                re.I),                                                       "ai_product_manager"),
     (re.compile(r"\bml\s+eng|machine\s+learning\s+eng", re.I),                "ml_engineer"),
     (re.compile(r"\bai\s+eng|artificial\s+intelligence\s+eng", re.I),         "ai_engineer"),
     (re.compile(r"\bdata\s+scien", re.I),                                      "data_scientist"),
-    (re.compile(r"\bmlops|ml\s+ops|ml\s+platform|ml\s+infra", re.I),         "mlops_engineer"),
+    (re.compile(r"\bmlops|ml\s+ops|(?:ml|machine\s+learning)\s+(?:platform|infra)",
+                re.I),                                                       "mlops_engineer"),
     (re.compile(r"\bnlp\s+eng|natural\s+language.*eng", re.I),                "nlp_engineer"),
-    (re.compile(r"\bcomputer\s+vision|cv\s+eng|perception\s+eng", re.I),      "computer_vision_engineer"),
+    (re.compile(r"\bcomputer\s+vision|\bperception\s+eng|"
+                r"^(?!.*\b(?:hgv|commercial\s+vehicles?)\b).*\bcv\s+eng", re.I),                                                       "computer_vision_engineer"),
     (re.compile(r"\bresearch\s+sci|principal\s+research|staff\s+research", re.I), "research_scientist"),
     (re.compile(r"\bapplied\s+sci", re.I),                                    "applied_scientist"),
     (re.compile(r"\bdata\s+eng", re.I),                                       "data_engineer"),
@@ -635,13 +653,23 @@ _ROLE_PATTERNS: list[tuple[re.Pattern, str]] = [
     (re.compile(r"\bai\s+product|ml\s+product|llm\s+product", re.I),         "ai_product_manager"),
     (re.compile(r"\bllm\s+eng|large\s+language|foundation\s+model", re.I),   "ai_engineer"),
     (re.compile(r"\bgen(erative)?\s+ai\s+eng", re.I),                        "ai_engineer"),
+    (re.compile(r"\b(?:(?:gen|generative|agentic)[\s-]?)?(?:ai|llm)\s+"
+                r"(?:developer|architect|specialist)", re.I),                 "ai_engineer"),
+    (re.compile(r"\b(?:ml|machine\s+learning)\s+(?:developer|architect|specialist)",
+                re.I),                                                       "ml_engineer"),
+    (re.compile(r"\b(?:ai|ml|machine\s+learning|deep\s+learning|nlp)\s+research",
+                re.I),                                                       "research_scientist"),
+    (re.compile(r"\b(?:big\s+data|etl|data\s+(?:platform|warehouse|pipeline))\s+"
+                r"(?:dev|eng|arch)", re.I),                                  "data_engineer"),
 ]
 
 _SENIORITY_PATTERNS: list[tuple[re.Pattern, str]] = [
-    (re.compile(r"\bjunior|\bjr\b|entry.level|associate\s+(?:ml|ai|data)", re.I), "junior"),
-    (re.compile(r"\blead\b|tech\s+lead|engineering\s+lead", re.I),            "lead"),
-    (re.compile(r"\bsenior|\bsr\b|staff\b", re.I),                            "senior"),
-    (re.compile(r"\bprincipal|\bdirector|\bhead\s+of|\bvp\b", re.I),          "principal"),
+    (re.compile(r"\bjunior|\bjr\b|entry.level|associate\s+(?:ml|ai|data)|\bgraduate\b|"
+                r"\bapprentice|\btrainee\b|\bintern(?:ship)?\b|\bplacement\b", re.I), "junior"),
+    (re.compile(r"\bmid\b|\bintermediate\b", re.I),                         "mid"),
+    (re.compile(r"\blead\b(?!\s+gen)|tech\s+lead|engineering\s+lead", re.I),            "lead"),
+    (re.compile(r"\bsenior|\bsn?r\b|staff\b", re.I),                            "senior"),
+    (re.compile(r"\bprincipal|\bdirector|\bhead\s+of|\bvp\b|\bchief\b", re.I), "principal"),
 ]
 
 

@@ -59,12 +59,13 @@ async def run_ingestion(scrape_only: bool = False, skip_nlp: bool = False, dry_r
             # ── NLP Extraction — process all jobs not yet in job_skills ────────
             from marketforge.nlp.taxonomy import extract_skills_flat
             from marketforge.memory.postgres import get_sync_engine, JobStore
+            from marketforge.memory.skill_rows import found_skills
             from sqlalchemy import text
 
             engine    = get_sync_engine()
             is_sqlite = engine.dialect.name == "sqlite"
             jobs_t    = "jobs" if is_sqlite else "market.jobs"
-            skills_t  = "job_skills" if is_sqlite else "market.job_skills"
+            skills_t  = found_skills(is_sqlite)
             job_store = JobStore()
 
             with engine.connect() as conn:

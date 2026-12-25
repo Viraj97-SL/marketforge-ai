@@ -44,3 +44,13 @@
 **Assumed:** the worker ran the Monday analysis, Sunday retrain and monthly statistics, because `worker.py` schedules them.
 **Actually:** Railway starts it with `--run-now ingest` and it exits, so its scheduler never starts. Nothing reported jobs that did not happen.
 **Now:** a table of due times is compared with recorded runs, and a check outside Railway watches the age of the data.
+
+## 2026-12-25: "Seen this week" destroys "seen last week" (SPEC-007)
+**Assumed:** `scraped_at` can count the adverts of any past week.
+**Actually:** each run moves it to now for every advert still online. Last week was always almost empty, so the site showed Python and SQL as rising and nothing as declining.
+**Now:** trends use `job_weeks`, which keeps every week an advert was seen, and compare shares instead of counts.
+
+## 2026-12-25: JSONB does not keep key order (SPEC-007)
+**Assumed:** `top_skills` comes back in the order it was saved, largest first.
+**Actually:** PostgreSQL orders the keys itself. SQLite, used in most tests, keeps them, so the tests passed.
+**Now:** every reader that takes "the first ten" goes through `memory.ranking.ranked()`.

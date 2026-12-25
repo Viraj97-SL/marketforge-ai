@@ -12,6 +12,8 @@ import structlog
 
 from marketforge.agents.base import DeepAgent
 from marketforge.agents.user_insights.figures import NOT_AVAILABLE, salary_text, share_text
+from marketforge.agents.user_insights.wording import risky_words
+from marketforge.memory.ranking import ranked
 
 logger = structlog.get_logger(__name__)
 
@@ -87,7 +89,7 @@ class UserInsightsLeadAgent(DeepAgent):
         snapshot = self._load_snapshot(target_role)
 
         # Compute skill gaps
-        market_skills = list(snapshot.get("top_skills", {}).keys())
+        market_skills = list(ranked(snapshot.get("top_skills")))
         skill_gaps    = [s for s in market_skills[:15] if s.lower() not in user_skills][:8]
 
         # Match score: fraction of top-10 skills user has
@@ -110,7 +112,7 @@ class UserInsightsLeadAgent(DeepAgent):
 
         snapshot  = plan["snapshot"]
         skill_gaps= plan["skill_gaps"]
-        top_skills= list(snapshot.get("top_skills", {}).items())[:10]
+        top_skills= list(ranked(snapshot.get("top_skills")).items())[:10]
 
         prompt = _CAREER_USER.format(
             skills          = ", ".join(plan["user_skills"][:15]) or "not specified",
@@ -193,8 +195,7 @@ class UserInsightsLeadAgent(DeepAgent):
     ) -> dict[str, Any]:
         narrative = result.get("narrative", "")
         # Basic guardrail: check for discriminatory language
-        risky_terms = ["age", "young", "old", "male", "female", "nationality", "accent"]
-        flagged = [t for t in risky_terms if t in narrative.lower()]
+        flagged = risky_words(narrative)
         if flagged:
             logger.warning(f"{self.agent_id}.discriminatory_language_detected", terms=flagged)
         quality = "warning" if flagged else "good"
