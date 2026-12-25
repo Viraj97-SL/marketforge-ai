@@ -20,6 +20,8 @@ from typing import Any, Literal, NamedTuple
 import httpx
 import structlog
 
+from marketforge.connectors.page_fetcher import PageFetchError
+
 logger = structlog.get_logger(__name__)
 
 Status = Literal["ok", "empty", "partial", "blocked", "failed", "off"]
@@ -95,6 +97,8 @@ def record_error(exc: Exception, label: str) -> None:
             _record(Fetch("failed", f"{label} HTTP {code}"))
         else:
             record_status(code, label)
+    elif isinstance(exc, PageFetchError):
+        _record(Fetch("failed", f"{label} {exc.reason}"))
     else:
         _record(Fetch("failed", f"{label} {type(exc).__name__}"))
 
