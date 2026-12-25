@@ -33,6 +33,14 @@ class LLMSettings(BaseSettings):
     max_retries:    int = 3
     request_timeout_s: float = 60.0
 
+    # Model calls made while a visitor waits (marketforge.llm.interactive).
+    api_daily_budget_usd: float = Field(validation_alias="API_LLM_DAILY_BUDGET_USD", default=1.00)
+    api_deadline_s: float = Field(validation_alias="API_LLM_DEADLINE_S", default=30.0)
+
+    def model_for(self, tier: Literal["fast", "deep"]) -> str:
+        """Return the configured model name for a tier."""
+        return self.fast_model if tier == "fast" else self.deep_model
+
 
 class SourceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=_ENV_FILE, extra="ignore")

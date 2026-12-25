@@ -33,7 +33,7 @@ def _get_client():
 _redis_client = None
 
 
-def get_redis():
+def get_redis() -> Any:
     global _redis_client
     if _redis_client is None:
         _redis_client = _get_client()

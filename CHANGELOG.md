@@ -5,12 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Daily spending limit for AI calls made by the API (`API_LLM_DAILY_BUDGET_USD`, default $1) and a time limit per call (`API_LLM_DEADLINE_S`, default 30 seconds). When either is reached, visitors get the standard advice. (SPEC-005)
 - One outcome per job source and run (`ok`, `empty`, `partial`, `blocked`, `failed`, `off`) with a reason, and an alert row when a source falls sharply. (SPEC-001)
 - 44 more company boards; all 61 in the list were checked against the live APIs on 2026-12-24. (SPEC-001)
 - `ADZUNA_ENABLED` setting. (SPEC-001)
 - Model check in `docs/evals/`. (SPEC-001)
 
 ### Changed
+- `POST /career/analyse` accepts only `junior`, `mid`, `senior` or `lead` as `experience_level`, and skills of up to 100 characters. Request bodies are limited to 64 KB, or 6 MB for CV uploads. (SPEC-005)
+- API summaries use low thinking and have an output limit. (SPEC-005)
 - Gemini models: `gemini-3.5-flash-lite` for fast work and `gemini-3.8-flash` for deep work. All clients come from one factory with cost tracking. (SPEC-001)
 - The cost cap per run now covers skill extraction. Jobs left over wait for the next run. (SPEC-001)
 - Company jobs are kept only when their title is an AI, ML or data role and the source gives a UK location. (SPEC-001)
@@ -18,6 +21,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- One slow AI call or CV upload no longer holds up other requests. (SPEC-005)
+- 90-day plan steps that begin with a number keep it. (SPEC-005)
+- Career summaries no longer quote a match score when there are no postings to compare. (SPEC-005)
 - AI features work again: `gemini-2.5-flash` and `gemini-2.5-pro` now answer "model not found". (SPEC-001)
 - Greenhouse and Ashby were called at the wrong addresses, and most Lever and Greenhouse company names did not exist. (SPEC-001)
 - Jobs seen again are refreshed in the pipeline production runs, so live jobs no longer drop out of weekly figures. (SPEC-001)
@@ -28,6 +34,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Salaries in other currencies are no longer shown as pounds in the jobs list, or used as pounds in CV gap advice and the salary model. (SPEC-001)
 
 ### Removed
+- `sponsorship_rate` in the `sector_fit` part of `POST /career/analyse`. The values were fixed estimates, not measurements. (SPEC-005)
 - Unused `google-generativeai` package. (SPEC-001)
 
 ### Security
