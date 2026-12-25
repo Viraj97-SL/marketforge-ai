@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed, waiting for owner approval |
+| Status | Approved (2026-12-25) |
 | Owner | Viraj |
 | Created / Updated | 2026-12-25 |
-| Related | [SPEC-001](SPEC-001-repair-collection-and-models.md) |
+| Related | [PLAN-002](../plans/PLAN-002.md), [SPEC-001](SPEC-001-repair-collection-and-models.md) |
 
 ## 1. Problem
 
@@ -94,13 +94,18 @@ No changes to the database, the public API or the pages.
 
 ## 10. Assumptions
 
-- A1: Railway can wait for GitHub checks on this plan. Not checked.
-- A2: PyTorch can be locked to its CPU build, which would also shrink the image. Not checked.
+- A1: Railway can wait for GitHub checks. Confirmed in its [documentation](https://docs.railway.com/deployments/github-autodeploys): the workflow must run on push, and the owner turns the setting on in the dashboard.
+- A2: PyTorch can be locked to its CPU build with `uv`, which would also shrink the image. The option is documented as a preview feature, so the `uv` version is pinned.
 
 ## 11. Open questions
 
-- Q1: Should merges need passing checks for you as well? Recommended: yes, with an owner override for emergencies.
-- Q2: May I delete the unused copies in the backend? Recommended: yes, after AC-7 passes on a branch.
+The owner approved the spec on 2026-12-25 with the recommended answers:
+
+- Q1: Merges need passing checks, with an owner override for emergencies.
+- Q2: The unused copies in the backend are deleted once AC-7 passes on a branch.
+
+Still open:
+
 - Q3: Are the backend and frontend repos meant to be public? All three are public today.
 
 ## 12. Rollout and rollback

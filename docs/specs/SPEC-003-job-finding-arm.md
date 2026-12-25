@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed, waiting for owner approval |
+| Status | Approved (2026-12-25) |
 | Owner | Viraj |
 | Created / Updated | 2026-12-25 |
-| Related | [SPEC-001](SPEC-001-repair-collection-and-models.md), SPEC-004 (trustworthy postings), SPEC-005 (crawler hardening) |
+| Related | [PLAN-003](../plans/PLAN-003.md), [SPEC-001](SPEC-001-repair-collection-and-models.md), SPEC-004 (trustworthy postings), SPEC-005 (crawler hardening) |
 
 ## 1. Problem
 
@@ -121,8 +121,8 @@ All five feeds answered without a key on 2026-12-25:
 | Workable | `GET apply.workable.com/api/v1/widget/accounts/{name}?details=true` | 404 |
 | SmartRecruiters | `GET api.smartrecruiters.com/v1/companies/{name}/postings?country=gb` | 200 with 0 jobs |
 | Recruitee | `GET {name}.recruitee.com/api/offers/` | 404 |
-| Personio | `GET {name}.jobs.personio.de/xml` | Not checked |
-| Teamtailor | `GET {site}/jobs.rss` or `/jobs.json` | Not checked |
+| Personio | `GET {name}.jobs.personio.de/xml` | 404 |
+| Teamtailor | `GET {site}/jobs.json` | 404 |
 
 - New tables: `market.company_boards`, `market.scrape_recipes` and `market.quarantined_jobs`.
 - New nullable column: `market.jobs.found_by`.
@@ -143,9 +143,11 @@ All five feeds answered without a key on 2026-12-25:
 
 ## 11. Open questions
 
-- Q1: Build the AI scraper now, or after the finder? Recommended: after. The finder will show how many companies need it, and few of today's 35 do.
-- Q2: May the finder add a clearly matched board without asking you? Recommended: yes, and it lists what it added in the run log.
-- Q3: Add Workday later? Darktrace uses it, as do many large employers, but it has no documented public feed. Recommended: not in this phase.
+The owner approved the spec on 2026-12-25 with the recommended answers:
+
+- Q1: The AI scraper comes after the finder, which will show how many companies need it.
+- Q2: The finder may add a clearly matched board by itself, and lists what it added in the run log.
+- Q3: Workday is not part of this phase. It has no documented public feed.
 
 ## 12. Rollout and rollback
 
