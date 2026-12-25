@@ -23,6 +23,7 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from marketforge.agents.graphs.states import ContentStudioState
 from marketforge.agents.content_studio.lead_agent import WeeklyReportWriterAgent
+from marketforge.memory.ranking import ranked
 
 logger = structlog.get_logger(__name__)
 
@@ -104,7 +105,7 @@ Rules: statistically defensible, genuinely counterintuitive, actionable.
 Output: one paragraph, max 80 words."""
 
         prompt = f"""Market data week of {snap.get('week_start')}:
-Top skills: {json.dumps(list(snap.get('top_skills', {}).items())[:10])}
+Top skills: {json.dumps(list(ranked(snap.get('top_skills')).items())[:10])}
 Salary P50: £{snap.get('salary_p50', 0):,}
 Sponsorship rate: {round((snap.get('sponsorship_rate') or 0)*100, 1)}%
 Remote rate: {round((snap.get('remote_rate') or 0)*100, 1)}%

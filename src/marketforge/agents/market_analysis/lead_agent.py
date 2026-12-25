@@ -14,8 +14,10 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.market_analysis.skill_trends import skill_trends
 from marketforge.connectors.places import city_of, is_outside_uk
 from marketforge.memory.postgres import get_sync_engine
+from marketforge.memory.skill_rows import found_skills
 
 logger = structlog.get_logger(__name__)
 
@@ -44,10 +46,8 @@ class SkillDemandAnalystAgent(DeepAgent):
                a lightweight incremental update rather than a full recompute.
 
     execute(): Runs SQL aggregation over market.job_skills joined to market.jobs
-               for the current and prior week windows. Applies a changepoint
-               detection heuristic: if a skill's frequency changes by > 2 std
-               deviations from its 4-week rolling mean, it is marked as
-               rising or declining. Produces a ranked skill demand matrix.
+               for the current week. Rising and declining skills come from
+               skill_trends(), which compares shares of adverts week on week.
 
     reflect(): Checks that the top-10 skills are stable (no more than 3
                rank changes vs. prior week). Flags anomalous spikes (> 5×
@@ -63,20 +63,19 @@ class SkillDemandAnalystAgent(DeepAgent):
     async def plan(self, context: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         adaptive   = state.get("adaptive_params", {})
         week_start = context.get("week_start", str(date.today() - timedelta(days=date.today().weekday())))
-        prev_week  = str(date.fromisoformat(week_start) - timedelta(weeks=1))
-        return {"week_start": week_start, "prev_week": prev_week, "adaptive": adaptive}
+        return {"week_start": week_start, "adaptive": adaptive}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         from sqlalchemy import text
         week = plan["week_start"]
-        prev = plan["prev_week"]
         engine = _engine()
+        skills_t = found_skills(engine.dialect.name == "sqlite")
 
         with engine.connect() as conn:
             # ── Global (all roles) current week skill counts ───────────────────
             curr_rows = conn.execute(text(f"""
                 SELECT js.skill, COUNT(*) as cnt
-                FROM {_t('job_skills')} js
+                FROM {skills_t} js
                 JOIN {_t('jobs')} j ON j.job_id = js.job_id
                 WHERE j.scraped_at >= :since
                 GROUP BY js.skill
@@ -84,19 +83,13 @@ class SkillDemandAnalystAgent(DeepAgent):
                 LIMIT 50
             """), {"since": week}).fetchall()
 
-            # Prior week skill counts (for velocity)
-            prev_rows = conn.execute(text(f"""
-                SELECT js.skill, COUNT(*) as cnt
-                FROM {_t('job_skills')} js
-                JOIN {_t('jobs')} j ON j.job_id = js.job_id
-                WHERE j.scraped_at >= :prev AND j.scraped_at < :curr
-                GROUP BY js.skill
-            """), {"prev": prev, "curr": week}).fetchall()
+            prefix = "" if engine.dialect.name == "sqlite" else "market."
+            trends = skill_trends(conn, prefix, date.fromisoformat(week))
 
             # ── Per-role skill counts ──────────────────────────────────────────
             role_rows = conn.execute(text(f"""
                 SELECT j.role_category, js.skill, COUNT(*) as cnt
-                FROM {_t('job_skills')} js
+                FROM {skills_t} js
                 JOIN {_t('jobs')} j ON j.job_id = js.job_id
                 WHERE j.scraped_at >= :since
                   AND j.role_category IS NOT NULL
@@ -106,7 +99,6 @@ class SkillDemandAnalystAgent(DeepAgent):
             """), {"since": week}).fetchall()
 
         curr_map = {r[0]: r[1] for r in curr_rows}
-        prev_map = {r[0]: r[1] for r in prev_rows}
 
         # If no data for this week, fall back to last 30 days so the chart is
         # never blank just because the scraper ran mid-week.
@@ -115,7 +107,7 @@ class SkillDemandAnalystAgent(DeepAgent):
             with engine.connect() as conn:
                 fallback_rows = conn.execute(text(f"""
                     SELECT js.skill, COUNT(*) as cnt
-                    FROM {_t('job_skills')} js
+                    FROM {skills_t} js
                     JOIN {_t('jobs')} j ON j.job_id = js.job_id
                     WHERE j.scraped_at >= :since
                     GROUP BY js.skill
@@ -131,24 +123,11 @@ class SkillDemandAnalystAgent(DeepAgent):
         # Keep only top 50 per role
         role_skills = {r: dict(list(s.items())[:50]) for r, s in role_skills.items()}
 
-        # Changepoint detection: flag skills moving > 50% relative to prior week
-        rising, declining = [], []
-        for skill, count in curr_map.items():
-            prev_count = prev_map.get(skill, 0)
-            if prev_count > 0:
-                change = (count - prev_count) / prev_count
-                if change > 0.5:
-                    rising.append(skill)
-                elif change < -0.3:
-                    declining.append(skill)
-            elif count > 5:  # new skill appearing with meaningful volume
-                rising.append(skill)
-
         return {
             "top_skills":      curr_map,
-            "rising_skills":   rising[:20],
-            "declining_skills":declining[:20],
-            "prev_map":        prev_map,
+            "rising_skills":   trends.rising,
+            "declining_skills":trends.declining,
+            "prev_map":        trends.previous,
             "role_skills":     role_skills,   # per-role breakdown
         }
 
@@ -712,12 +691,13 @@ class SkillCoOccurrenceAgent(DeepAgent):
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
         import math
         from collections import defaultdict
+
         from sqlalchemy import text
 
         engine    = _engine()
         is_sqlite = engine.dialect.name == "sqlite"
         jobs_t    = _t("jobs")
-        skills_t  = _t("job_skills")
+        skills_t  = found_skills(_engine().dialect.name == "sqlite")
         cooc_t    = _t("skill_cooccurrence")
         week      = plan["week_start"]
 
@@ -845,13 +825,14 @@ class TechStackFingerprintAgent(DeepAgent):
         return {"week_start": week_start, "adaptive": adaptive}
 
     async def execute(self, plan: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-        from sqlalchemy import text
         from collections import defaultdict
+
+        from sqlalchemy import text
 
         engine    = _engine()
         is_sqlite = engine.dialect.name == "sqlite"
         cooc_t    = _t("skill_cooccurrence")
-        skills_t  = _t("job_skills")
+        skills_t  = found_skills(_engine().dialect.name == "sqlite")
         jobs_t    = _t("jobs")
         week      = plan["week_start"]
 

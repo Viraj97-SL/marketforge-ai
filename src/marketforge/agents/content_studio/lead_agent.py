@@ -15,6 +15,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.memory.ranking import ranked
 from marketforge.utils.cost_tracker import CostTracker
 
 logger = structlog.get_logger(__name__)
@@ -121,7 +122,7 @@ class WeeklyReportWriterAgent(DeepAgent):
         prior_skills   = prior_snapshot.get("top_skills", {})
 
         skill_changes: list[dict] = []
-        for skill, count in list(top_skills.items())[:10]:
+        for skill, count in list(ranked(top_skills).items())[:10]:
             prior = prior_skills.get(skill, 0)
             if prior > 0:
                 delta_pct = round((count - prior) / prior * 100, 1)
@@ -154,7 +155,7 @@ class WeeklyReportWriterAgent(DeepAgent):
 
         # ── Pass 1: contrarian insight (Flash) ────────────────────────────────
         contrarian_prompt = f"""Market data for week of {snap.get('week_start')}:
-Top skills: {json.dumps(list(snap.get('top_skills', {}).items())[:10])}
+Top skills: {json.dumps(list(ranked(snap.get('top_skills')).items())[:10])}
 Salary P50: £{snap.get('salary_p50', 0):,}
 Sponsorship rate: {snap.get('sponsorship_rate', 0)*100:.1f}%
 Changes: {flags}
@@ -170,7 +171,7 @@ Find the ONE most counterintuitive observation."""
         user_prompt = _NARRATIVE_USER.format(
             week_start       = snap.get("week_start", "this week"),
             job_count        = snap.get("job_count", 0),
-            top_skills       = json.dumps(list(snap.get("top_skills", {}).items())[:10]),
+            top_skills       = json.dumps(list(ranked(snap.get("top_skills")).items())[:10]),
             salary_p50       = int(snap.get("salary_p50") or 0),
             salary_n         = snap.get("salary_sample_size", 0),
             salary_p25       = int(snap.get("salary_p25") or 0),

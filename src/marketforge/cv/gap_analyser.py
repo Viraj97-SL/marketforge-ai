@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 import structlog
 
+from marketforge.memory.skill_rows import found_skills
 from marketforge.nlp.taxonomy import canonicalise, category_of, split_compound_term
 
 logger = structlog.get_logger(__name__)
@@ -247,14 +248,16 @@ def _fetch_market_data(target_role: str = "") -> dict | None:
     """
     try:
         import json
-        from marketforge.memory.postgres import get_sync_engine
+
         from sqlalchemy import text
+
+        from marketforge.memory.postgres import get_sync_engine
 
         engine    = get_sync_engine()
         is_sqlite = engine.dialect.name == "sqlite"
         role_cat  = _normalise_role(target_role) if target_role else "other"
         jobs_t    = "jobs"       if is_sqlite else "market.jobs"
-        skills_t  = "job_skills" if is_sqlite else "market.job_skills"
+        skills_t  = found_skills(is_sqlite)
         snap_t    = "weekly_snapshots" if is_sqlite else "market.weekly_snapshots"
 
         top_skills: dict[str, int] = {}
@@ -328,7 +331,8 @@ def _compute_skill_salary_uplift(conn, role_cat: str, jobs_t: str, skills_t: str
     salary "measurement" backed by a handful of postings.
     """
     from sqlalchemy import text
-    from marketforge.utils.stats import clean_salary_midpoints, percentile, MIN_SALARY_SAMPLE_SIZE
+
+    from marketforge.utils.stats import MIN_SALARY_SAMPLE_SIZE, clean_salary_midpoints, percentile
 
     rows = conn.execute(text(f"""
         SELECT js.skill, j.job_id, j.salary_midpoint
