@@ -11,6 +11,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.user_insights.figures import NOT_AVAILABLE, salary_text, share_text
 
 logger = structlog.get_logger(__name__)
 
@@ -28,8 +29,9 @@ Experience level: {experience_level}
 
 CURRENT MARKET DATA:
 Top demanded skills for {target_role}: {market_skills}
-Salary benchmarks: P25=£{p25:,} / P50=£{p50:,} / P75=£{p75:,} (n={sal_n})
-Sponsorship rate in UK AI market: {sponsorship_pct}%
+Salary benchmarks: {salaries}
+Sponsorship rate in UK AI market: {sponsorship}
+Where a figure is "not available", say so and give no figure of your own.
 
 SKILL GAPS (skills in top demand not in user profile): {skill_gaps}
 
@@ -114,12 +116,9 @@ class UserInsightsLeadAgent(DeepAgent):
             skills          = ", ".join(plan["user_skills"][:15]) or "not specified",
             target_role     = plan["target_role"].replace("_", " ").title(),
             experience_level= plan["exp_level"],
-            market_skills   = ", ".join(s for s, _ in top_skills[:8]),
-            p25             = int(snapshot.get("salary_p25") or 0),
-            p50             = int(snapshot.get("salary_p50") or 0),
-            p75             = int(snapshot.get("salary_p75") or 0),
-            sal_n           = snapshot.get("salary_sample_size", 0),
-            sponsorship_pct = round((snapshot.get("sponsorship_rate") or 0) * 100, 1),
+            market_skills   = ", ".join(s for s, _ in top_skills[:8]) or NOT_AVAILABLE,
+            salaries        = salary_text(snapshot),
+            sponsorship     = share_text(snapshot.get("sponsorship_rate")),
             skill_gaps      = ", ".join(skill_gaps[:6]) or "minimal gaps detected",
         )
 
@@ -164,7 +163,7 @@ class UserInsightsLeadAgent(DeepAgent):
                 }
         except Exception as exc:
             logger.warning("user_insights.snapshot_load_failed", error=str(exc))
-        return {"top_skills": {}, "salary_p50": 65_000, "sponsorship_rate": 0.12}
+        return {}  # no figures rather than made-up ones
 
     @staticmethod
     def _compute_sector_fit(user_skills: list[str]) -> list[dict]:

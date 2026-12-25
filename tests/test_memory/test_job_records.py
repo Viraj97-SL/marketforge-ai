@@ -159,11 +159,13 @@ def test_the_latest_pay_replaces_the_pair_and_silence_changes_nothing(db: Db) ->
     [("1", "estimated"), (True, "estimated"), ("0", "source_field"), (None, "unverified")],
 )
 def test_predicted_pay_is_recorded_as_estimated(db: Db, flag: Any, basis: str) -> None:
-    """AC-14. The stored amounts stay as they were, because method 1 still publishes them."""
+    """AC-14. A predicted amount is kept in the source record only, so it is never published."""
     job = adzuna(salary_min=52000, salary_max=52000, salary_is_predicted=flag)
     save_collection([job], [job], "r1")
     [stored] = rows(db, "SELECT salary_min, salary_currency, salary_basis FROM {p}jobs")
-    assert stored == {"salary_min": 52000, "salary_currency": "GBP", "salary_basis": basis}
+    is_guess = basis == "estimated"
+    assert stored["salary_min"] == (None if is_guess else 52000)
+    assert stored["salary_basis"] == (None if is_guess else basis)
     [record] = rows(db, "SELECT salary_basis, raw_pay FROM {p}job_sources")
     assert record["salary_basis"] == basis
     raw = record["raw_pay"]

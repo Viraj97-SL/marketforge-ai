@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - One pay rule for all sources, which judges each amount by the words next to it. Its reading, and Adzuna's mark for pay that it predicted, are stored next to the old values. (SPEC-004)
 - `python -m marketforge.memory.backfill`: fills in these records for older jobs. It is a dry run unless `--apply` is given, and `--undo` takes a run back. (SPEC-004)
 - `POSTINGS_METHOD` setting, default 1. Method 2 is not built yet. (SPEC-004)
+- `worker.py` reports every job to Telegram, and runs the weekly analysis, retraining and official statistics after ingest when they are overdue. Railway only ever started ingest. (SPEC-006)
+- Telegram alerts. Each worker job can run inside `monitored_run()`, which sends one message per run, reports crashes at once, and lists new problems found in the data and in the log. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` to switch them on. (SPEC-006)
+- `python -m marketforge.monitoring check` runs the checks by hand, and `test-message` tests the bot. (SPEC-006)
+- Watchdog workflow: every hour it checks the API, the website and the age of the data from outside Railway. (SPEC-006)
+- `run_due_jobs()`, which says which of the analysis, retrain and external statistics jobs are overdue. (SPEC-006)
+- `.env.example`. (SPEC-006)
 - Bounded page fetcher for company websites: public hosts only, at most 5 redirects, 5 MB and 30 seconds per page, and one request per host every 2 seconds. The careers-page crawler and the funding-news agent use it. (SPEC-003)
 - Workable job boards, starting with Luminance, and Cleo's second board on Ashby. (SPEC-003)
 - Recruitee, Teamtailor, Personio and SmartRecruiters job boards, with Wise, Version 1, Experian and Ubisoft on SmartRecruiters. (SPEC-003)
@@ -34,6 +40,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Startup adds every missing table, column and index on SQLite and PostgreSQL, and stops with an error that names what it could not add. Before, failures were hidden, and on SQLite no column was ever added. (SPEC-004)
+- `/health` no longer takes a failed ingest or a retraining run as fresh data. (SPEC-006)
+- The career agent no longer states a made-up £65,000 median and 12% sponsorship rate when there is no market data. Missing figures are given to the model as "not available". (SPEC-007)
+- Adzuna is searched again. Its searches could match nothing, and after three empty runs each one was dropped for good. Titles are now searched, with paging. Pay that Adzuna estimated is not stored. (SPEC-001)
+- Recruiter boards are searched again; every agency had been dropped for a low score. A recruiter advert that names no place is no longer counted as London. (SPEC-001)
+- A source that makes no requests at all is reported as failed, not as empty. (SPEC-001)
+- Jobs outside the UK are no longer collected from Reed and other UK boards, and ones stored earlier are left out of the job list and city counts. (SPEC-004)
+- City counts read UK postcodes and London districts (`EC1N2NS` is London, `G21AL` is Glasgow), and no longer show regions as cities. `/market/cities` also returns `jobs_with_city`. (SPEC-004)
+- A run that is killed halfway no longer counts as finished in `/health`: `pipeline_runs.completed_at` stays empty while a run is `running`. (SPEC-006)
 - A job board that has moved and answers with a redirect is reported as failed, not as a good request. (SPEC-003)
 - Places such as "New South Wales" and "New England" are no longer taken for the UK. (SPEC-003)
 - Career and CV summaries describe the match score as text similarity out of 100, not as a percentage of job postings. A CV report without job data no longer uses a placeholder score. (SPEC-005)
@@ -54,6 +68,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Unused `google-generativeai` package. (SPEC-001)
 
 ### Security
+- The log redactor masks Telegram bot tokens inside addresses. (SPEC-006)
 - XML job feeds that declare a DTD are refused, so they cannot read local files or expand entities. (SPEC-003)
 - Job links that are not `http` or `https` are dropped before storage. (SPEC-001)
 - Adzuna errors are logged by type only, because their text can include the API key. (SPEC-001)

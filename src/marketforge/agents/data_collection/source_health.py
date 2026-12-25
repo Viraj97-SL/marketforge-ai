@@ -114,6 +114,8 @@ def record_missing_key(name: str) -> None:
 
 def classify(job_count: int, fetches: list[Fetch]) -> Outcome:
     """Reduce a source's fetches to one outcome."""
+    if not fetches and not job_count:
+        return Outcome("failed", "made no requests")
     bad = [f for f in fetches if f.result != "ok"]
     details = list(dict.fromkeys(f.detail for f in bad))
     reason = "; ".join(details[:_MAX_REASONS])
