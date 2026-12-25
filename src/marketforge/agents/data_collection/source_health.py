@@ -20,7 +20,7 @@ from typing import Any, Literal, NamedTuple
 import httpx
 import structlog
 
-from marketforge.connectors.page_fetcher import PageFetchError
+from marketforge.connectors.page_fetcher import ROBOTS_REASONS, PageFetchError
 
 logger = structlog.get_logger(__name__)
 
@@ -98,7 +98,8 @@ def record_error(exc: Exception, label: str) -> None:
         else:
             record_status(code, label)
     elif isinstance(exc, PageFetchError):
-        _record(Fetch("failed", f"{label} {exc.reason}"))
+        refused = exc.reason in ROBOTS_REASONS
+        _record(Fetch("blocked" if refused else "failed", f"{label} {exc.reason}"))
     else:
         _record(Fetch("failed", f"{label} {type(exc).__name__}"))
 
