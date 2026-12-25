@@ -12,11 +12,12 @@ from typing import Any
 
 from lxml import etree  # type: ignore[import-untyped]
 
-from marketforge.connectors.ats.common import Pay, build, iso_date, plain
+from marketforge.connectors.ats.common import Pay, build, iso_date
 from marketforge.connectors.ats.companies import Board
 from marketforge.connectors.uk_location import Place, uk_location
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import is_ai_ml_title
+from marketforge.utils.visible_text import visible_text
 
 _FIELDS = ("id", "name", "office", "createdAt", "applyUrl")
 
@@ -63,7 +64,7 @@ def parse(position: dict[str, Any], board: Board) -> RawJob | None:
         job_id=f"ps_{position['id']}",
         title=title,
         location=location,
-        description=plain(position["description"]),
+        description=visible_text(position["description"]),
         url=position.get("applyUrl", page),
         work_model="unknown",
         posted=iso_date(position.get("createdAt")),

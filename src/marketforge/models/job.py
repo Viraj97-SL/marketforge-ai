@@ -13,6 +13,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, computed_field, field_validator
 
+from marketforge.utils.visible_text import remove_invisible
+
 
 # ── Role category taxonomy ────────────────────────────────────────────────────
 RoleCategory = Literal[
@@ -90,6 +92,12 @@ class RawJob(BaseModel):
     # ai_recipe: read with an extraction recipe. None: found through a search engine.
     found_by:    FoundBy | None = None
     scraped_at:  datetime        = Field(default_factory=datetime.utcnow)
+
+    @field_validator("title", "company", "location", "description")
+    @classmethod
+    def keep_visible_characters(cls, value: str) -> str:
+        """Every source passes through here, including those that send plain text."""
+        return remove_invisible(value)
 
     @field_validator("url")
     @classmethod

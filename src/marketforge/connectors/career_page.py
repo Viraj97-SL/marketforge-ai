@@ -20,6 +20,7 @@ from marketforge.connectors.ids import stable_job_id
 from marketforge.connectors.uk_location import Place, uk_location
 from marketforge.models.job import RawJob
 from marketforge.nlp.taxonomy import is_ai_ml_title
+from marketforge.utils.visible_text import element_text, visible_strings, visible_text
 
 _MAX_LINKS = 15
 _MAX_CARD_TEXT = 250  # a longer block is a page section, not one vacancy
@@ -90,12 +91,13 @@ def _json_ld_jobs(
             if location is None or not is_ai_ml_title(title):
                 continue
             url = _absolute_url(page_url, str(posting.get("url") or page_url)) or page_url
+            description = visible_text(str(posting.get("description") or ""))
             jobs.append(
                 RawJob(
                     job_id=stable_job_id(prefix, f"{url}|{title}"),
                     title=title,
                     location=location,
-                    description=str(posting.get("description") or "")[:_MAX_DESCRIPTION],
+                    description=description[:_MAX_DESCRIPTION],
                     url=url,
                     **base,
                 )
@@ -103,12 +105,16 @@ def _json_ld_jobs(
     return jobs
 
 
+def _one_line(element: Any) -> str:
+    return " ".join(element_text(element).split())
+
+
 def _card_text(link: Any) -> str:
     """Text of the link and of its small surrounding card, where locations sit."""
     parent = link.parent
-    text = parent.get_text(" ", strip=True) if parent else ""
+    text = _one_line(parent) if parent else ""
     single = parent is not None and len(parent.find_all("a", href=True)) == 1
-    return text if single and len(text) <= _MAX_CARD_TEXT else link.get_text(" ", strip=True)
+    return text if single and len(text) <= _MAX_CARD_TEXT else _one_line(link)
 
 
 def _link_jobs(
@@ -116,7 +122,7 @@ def _link_jobs(
 ) -> list[RawJob]:
     jobs: dict[str, RawJob] = {}
     for link in soup.find_all("a", href=True):
-        title = next(link.stripped_strings, "")
+        title = next((part.strip() for part in visible_strings(link) if part.strip()), "")
         url = _absolute_url(page_url, str(link["href"]))
         if url is None or url in jobs or not 5 <= len(title) <= 100:
             continue
