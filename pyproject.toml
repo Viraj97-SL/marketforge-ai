@@ -80,6 +80,7 @@ dependencies = [
     "uvicorn[standard]>=0.29.0",
     "gunicorn>=22.0.0",
     "python-multipart>=0.0.9",
+    "mcp>=2.4,<3",             # the market tools for Claude (SPEC-008)
 
     # ── Dashboard ────────────────────────────────────────────────────────────
     "streamlit>=1.35.0",

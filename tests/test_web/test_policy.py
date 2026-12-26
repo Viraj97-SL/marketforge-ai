@@ -42,6 +42,7 @@ def test_every_declaration_belongs_to_a_route() -> None:
         ("/api/v1/health", (Limit(60, 60),)),
         ("/api/v1/market/skills", (Limit(100, 60),)),
         ("/api/v1/jobs", (Limit(60, 60),)),
+        ("/mcp", (Limit(300, 60),)),
         ("/api/v1/career/analyse", (Limit(5, 60), Limit(20, 86_400))),
         (CV_URL, (Limit(3, 3_600),)),
         ("/metrics", (Limit(10, 60),)),
