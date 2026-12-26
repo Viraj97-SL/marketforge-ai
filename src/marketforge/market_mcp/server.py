@@ -116,9 +116,8 @@ def build_server(tools: MarketTools) -> MCPServer:
         limit: Annotated[int, Field(ge=1, le=20)] = 10,
     ) -> Reply:
         """Current UK AI job adverts, with a link to each. Filter by role, city, skill or level."""
-        return await tools.search_jobs(
-            role, city, skill, work_model, level, sponsorship_only, limit
-        )
+        found = tools.search_jobs(role, city, skill, work_model, level, sponsorship_only, limit)
+        return await _answer("search_jobs", found)
 
     @server.tool(annotations=tool("Missing skills"))
     async def skill_gap(

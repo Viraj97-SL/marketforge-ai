@@ -38,3 +38,19 @@ python -m evals compare evals/results/live.json new-scores.json
 It exits with 1 when a score drops by more than 2 points (`--threshold 0.02`) and the interval of the paired difference excludes zero. It exits with 2 when the files cannot be compared. "Inconclusive" means the drop is large enough to matter but could be chance: look at the cases, or add more.
 
 Tune on `dev` only (`--split dev`), then check once on `test`.
+
+## Market tools (MCP)
+
+```bash
+python -m evals tools        # 20 questions, about $0.08; writes evals/results/tool-use.json
+```
+
+The model gets the real server and its tool descriptions. The figures behind the tools are invented, so a remembered figure cannot pass as a quoted one. Four checks: the right tool, the right filters, no number that is missing from the tool replies, and the sample size is given.
+
+Result of 26 December 2026 with `gemini-3.8-flash`: 20 of 20 answered with the right tool and filters, no invented number, and the sample size in 16 of 16 where a tool gave one.
+
+Limits:
+- It was tested with Gemini, the model we have a key for. Claude may choose differently.
+- One AI assistant wrote the questions, and no person has reviewed them. Twenty questions show large faults only: with 20 of 20, the true rate could still be about 84%.
+- A first run answered 19 of 20. After it, the turn limit rose from 4 to 6, and the scorer learned that "25th percentile" and numbered headings are not invented figures. The prompt and the tools did not change.
+- Only numbers are checked. A wrong statement without a number is not found.

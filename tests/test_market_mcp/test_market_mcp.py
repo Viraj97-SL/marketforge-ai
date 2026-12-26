@@ -16,6 +16,7 @@ from mcp.client.streamable_http import streamable_http_client
 from sqlalchemy import Engine, text
 
 import api.main as main
+from marketforge.market_mcp import server as mcp_server
 from marketforge.market_mcp import tools as mcp_tools
 from marketforge.memory import redis_cache
 from tests.test_memory.conftest import db  # noqa: F401 - a fixture
@@ -262,12 +263,19 @@ class TestSafety:
         def broken(*_: object) -> None:
             raise RuntimeError("postgresql://user:secret@db")
 
+        failed: list[str] = []
         monkeypatch.setattr("marketforge.memory.postgres.get_sync_engine", broken)
+        monkeypatch.setattr(
+            mcp_server.logger, "error", lambda _event, tool, **_: failed.append(tool)
+        )
         async with http() as web, Client(streamable_http_client(URL, http_client=web)) as client:
-            result = await client.call_tool("hiring_places", {})
-        assert result.is_error
-        assert "secret" not in str(result.content)
-        assert "secret" not in caplog.text and "mcp.tool_failed" not in str(result.content)
+            for tool in sorted(TOOLS):
+                arguments = {"skills": ["Python"]} if tool == "skill_gap" else {}
+                result = await client.call_tool(tool, arguments)
+                assert result.is_error, tool
+                assert "secret" not in str(result.content)
+        assert "secret" not in caplog.text
+        assert failed == sorted(TOOLS)
 
 
 class TestAddress:
