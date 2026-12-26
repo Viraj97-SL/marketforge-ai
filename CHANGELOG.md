@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## 2026-12-26: duplicates and closed jobs
+
+Live on 2026-12-26 with core commit `563e1a3`.
+
 ### Added
 - One job that several sources advertise is counted once. The copies need the same company, title and city, must be online in the same week, and must not state different pay. The best source stays: the employer's board, then Reed, then Adzuna. Copies are hidden, not deleted. **From the first run after this release, counts fall slightly.** (SPEC-004)
 - A job is marked closed when its Greenhouse, Lever or Ashby board no longer lists it in two good reads on different days. It opens again if any source shows it. (SPEC-004)
