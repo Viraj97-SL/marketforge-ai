@@ -43,7 +43,7 @@ The board finder looked at 124 UK employers without a known board, and the scrap
 
 | Step | Result |
 |---|---|
-| Finder | 44 boards accepted, 7 waiting for the owner. Added to the code list, which now has 111 |
+| Finder | 44 boards accepted, 7 waiting for the owner, who accepted 6 of them (not Ori). The code list now has 117 |
 | Scraper | 28 different companies' pages in two runs, $0.19 in total with `gemini-3.8-flash` |
 | Recipes learned | 3: Cambridge Consultants, Rowden and Emotech, with 102 adverts. No invented job |
 | No recipe | The other pages listed no vacancies that we could see, named only staff, or need a browser |

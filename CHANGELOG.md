@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- 44 more company boards, found by the board finder on the companies' own websites and confirmed by their feeds on 2026-12-26. The list now has 111. (SPEC-003)
+- 50 more company boards, found by the board finder on the companies' own websites and confirmed by their feeds on 2026-12-26. The owner accepted six of them, whose names differ. The list now has 117. (SPEC-003)
 - The finder recognises Greenhouse jobs that a company shows on its own site (`gh_jid` in the link). (SPEC-003)
 - `python -m evals tools`: 20 questions that check whether a model picks the right market tool and quotes only its figures. (SPEC-008)
 - `/api/v1/market/research`: recent arXiv papers on topics that UK adverts name, with the number of adverts and a one-sentence AI summary. The worker's new weekly `research` job collects them, at most one request every three seconds and $0.05 per run. No forecasts and no scores. (SPEC-008)
