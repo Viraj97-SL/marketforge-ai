@@ -59,6 +59,7 @@ ROUTES: dict[str, str] = {
     "/api/v1/jobs": "jobs",
     "/api/v1/career/analyse": "career",
     "/api/v1/career/cv-analyse": "cv",
+    "/mcp": "mcp",
     "/metrics": "metrics",
     "/docs": "docs",
     "/docs/oauth2-redirect": "docs",
@@ -94,6 +95,8 @@ def _policies() -> dict[str, RoutePolicy]:
     policies = (
         RoutePolicy("health", public, (Limit(api.rate_health_per_minute, minute),)),
         RoutePolicy("market", public, (Limit(api.rate_market_per_minute, minute),)),
+        # Claude sends the requests of many users from a few addresses.
+        RoutePolicy("mcp", public, (Limit(api.rate_mcp_per_minute, minute),), no_store=True),
         RoutePolicy("jobs", public, (Limit(api.rate_jobs_per_minute, minute),)),
         RoutePolicy("career", public, career, needs_counter=True, no_store=True),
         RoutePolicy(

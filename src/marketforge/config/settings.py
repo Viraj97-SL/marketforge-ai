@@ -119,6 +119,10 @@ class ApiSettings(BaseSettings):
     rate_cv_per_hour:        int = Field(default=3,   ge=1)
     rate_metrics_per_minute: int = Field(default=10,  ge=1)
     rate_other_per_minute:   int = Field(default=100, ge=1)
+    rate_mcp_per_minute:     int = Field(default=300, ge=1)
+
+    # The market tools for Claude at /mcp (SPEC-008). false makes the address answer 404.
+    mcp_enabled: bool = Field(default=True, validation_alias="MCP_ENABLED")
 
     # CV files are read in a separate process with these limits.
     cv_max_pages:       int   = Field(default=20,  ge=1)

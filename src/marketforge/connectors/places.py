@@ -114,6 +114,11 @@ def is_outside_uk(location: str | None) -> bool:
     return not (_UK_COUNTRY.search(text) or _names_uk_city(text))
 
 
+def is_known_city(name: str) -> bool:
+    """True for a big UK city. Use it before searching for a name that someone typed."""
+    return _names_uk_city(name) and not is_outside_uk(name)
+
+
 def city_of(location: str | None) -> str | None:
     """The UK city to count a job under, or None for regions, remote and abroad."""
     text = re.sub(r"\s+", " ", location or "").strip()
