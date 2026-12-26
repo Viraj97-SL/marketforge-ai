@@ -1,12 +1,14 @@
-"""Commands: run, score, offline, compare, report. See evals/README.md."""
+"""Commands: run, score, offline, compare, tools, report. See evals/README.md."""
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import sys
 from pathlib import Path
 from typing import get_args
 
+from evals import tool_use
 from evals.compare import DEFAULT_THRESHOLD, UnusableScoresError, compare, describe
 from evals.live import DEFAULT_MAX_USD, make_plan, run
 from evals.product import StaleRepliesError
@@ -86,6 +88,17 @@ def _report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _tools(args: argparse.Namespace) -> int:
+    if not settings.llm.gemini_api_key:
+        print("Set GEMINI_API_KEY in the environment or .env first.", file=sys.stderr)
+        return 2
+    done = asyncio.run(tool_use.run(args.max_usd))
+    write(args.out, done)
+    print(tool_use.summary(done))
+    print(f"Wrote {args.out}: ${done.spent_usd:.4f} counted.")
+    return int(any(not answer.text for answer in done.answers))
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m evals", description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -115,6 +128,11 @@ def _parser() -> argparse.ArgumentParser:
     change.add_argument("new", type=Path)
     change.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD)
     change.set_defaults(command=_compare)
+
+    tools = commands.add_parser("tools", help="20 questions for the MCP tools; costs money")
+    tools.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD)
+    tools.add_argument("--out", type=Path, default=RESULTS / "tool-use.json")
+    tools.set_defaults(command=_tools)
 
     report = commands.add_parser("report", help="write the report from score files")
     report.add_argument("--offline", type=Path, default=RESULTS / "offline.json")

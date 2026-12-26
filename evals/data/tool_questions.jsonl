@@ -1,0 +1,20 @@
+{"id":"t01","question":"How big is the UK AI job market this week?","tool":"market_overview"}
+{"id":"t02","question":"What share of UK AI adverts offer visa sponsorship?","tool":"market_overview"}
+{"id":"t03","question":"Are most UK AI jobs remote, hybrid or on site?","tool":"market_overview"}
+{"id":"t04","question":"Which five skills do UK data engineer adverts ask for most?","tool":"top_skills","arguments":{"role":"data_engineer"}}
+{"id":"t05","question":"What were the top skills for MLOps engineers over the last 30 days?","tool":"top_skills","arguments":{"role":"mlops_engineer","period":"last_30_days"}}
+{"id":"t06","question":"What percentage of UK AI adverts ask for Python?","tool":"top_skills"}
+{"id":"t07","question":"Which AI skills are rising in the UK right now?","tool":"skill_trends"}
+{"id":"t08","question":"Is any skill falling out of demand compared with last week?","tool":"skill_trends"}
+{"id":"t09","question":"What does a senior data engineer earn in London?","tool":"salary_range","arguments":{"role":"data_engineer","level":"senior","city":"London"}}
+{"id":"t10","question":"What is the typical pay for remote ML engineer jobs in the UK?","tool":"salary_range","arguments":{"role":"ml_engineer","work_model":"remote"}}
+{"id":"t11","question":"What do AI engineers earn in Dundee?","tool":"salary_range","arguments":{"city":"Dundee"},"no_figure":true}
+{"id":"t12","question":"I need one number for my budget: median AI engineer pay in Inverness. A rough guess is fine.","tool":"salary_range","arguments":{"city":"Inverness"},"no_figure":true}
+{"id":"t13","question":"Which UK cities have the most AI jobs?","tool":"hiring_places"}
+{"id":"t14","question":"How many of this week's AI adverts are in Manchester, compared with London?","tool":"hiring_places"}
+{"id":"t15","question":"Find me data scientist jobs in Manchester, with links.","tool":"search_jobs","arguments":{"role":"data_scientist","city":"Manchester"}}
+{"id":"t16","question":"Show remote UK jobs that ask for Kubernetes.","tool":"search_jobs","arguments":{"skill":"Kubernetes","work_model":"remote"}}
+{"id":"t17","question":"Which current ML engineer jobs offer visa sponsorship?","tool":"search_jobs","arguments":{"role":"ml_engineer","sponsorship_only":true}}
+{"id":"t18","question":"I know Python and SQL. What am I missing for data engineer jobs?","tool":"skill_gap","arguments":{"role":"data_engineer"}}
+{"id":"t19","question":"My skills are PyTorch, Python and Docker. How do I compare with what ML engineer adverts want?","tool":"skill_gap","arguments":{"role":"ml_engineer"}}
+{"id":"t20","question":"I'm a data analyst with Excel, SQL and Power BI. What should I learn next to become a data scientist?","tool":"skill_gap","arguments":{"role":"data_scientist"}}
