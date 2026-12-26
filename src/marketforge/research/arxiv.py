@@ -42,7 +42,7 @@ class Found:
 
 
 def query(topic: str) -> str:
-    phrases = " OR ".join(f'abs:"{phrase}"' for phrase in TOPICS[topic])
+    phrases = " OR ".join(f'ti:"{phrase}"' for phrase in TOPICS[topic])
     return f"({phrases}) AND {_FIELDS}"
 
 

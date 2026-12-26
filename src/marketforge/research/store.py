@@ -18,22 +18,22 @@ MIN_ADVERTS = 5  # fewer adverts say too little to call it a topic of the market
 MAX_TOPICS = 12
 PAPERS_PER_TOPIC = 5
 
-# Research topics among the skills that we count, with the phrases to look for in an
-# abstract. Tools and general terms such as "Python" or "Generative AI" are left out:
-# papers that name them are not about them.
+# Research topics among the skills that we count, with the phrases to look for in a
+# title: an abstract often names a topic in passing. Tools and general terms such as
+# "Python" or "Generative AI" are left out, because papers are not about them.
 TOPICS: dict[str, tuple[str, ...]] = {
-    "RAG": ("retrieval augmented generation", "retrieval-augmented generation"),
+    "RAG": ("retrieval augmented generation", "RAG"),
     "Multi-agent systems": ("multi-agent", "LLM agents"),
     "Fine-tuning": ("fine-tuning",),
     "Reinforcement learning": ("reinforcement learning",),
     "RLHF": ("RLHF", "human feedback"),
-    "Computer Vision": ("computer vision",),
-    "NLP": ("natural language processing",),
-    "AI safety": ("AI safety", "alignment of language models"),
+    "Computer Vision": ("computer vision", "object detection", "image segmentation"),
+    "NLP": ("natural language processing", "NLP"),
+    "AI safety": ("AI safety", "LLM safety", "jailbreak"),
     "Causal inference": ("causal inference",),
     "Time series": ("time series",),
     "A/B testing": ("A/B testing", "online experiments"),
-    "Prompt engineering": ("prompt engineering",),
+    "Prompt engineering": ("prompt engineering", "prompt optimization"),
     "Federated learning": ("federated learning",),
     "Speech recognition": ("speech recognition",),
 }
