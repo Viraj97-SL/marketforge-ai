@@ -122,6 +122,7 @@ class Database:
         self.add_run("analysis", NOW - 2 * 24 * hour)
         self.add_run("retrain", NOW - 2 * 24 * hour)
         self.add_run("external_stats", NOW - 20 * 24 * hour)
+        self.add_run("research", NOW - 2 * 24 * hour)
         good = {"status": "ok", "reason": "", "count": 50, "zero_runs": 0, "retry_after": None}
         self.add_source_state(
             {"reed": {**good, "last_run": (NOW - hour / 2).isoformat()}}, {"reed": [50, 51, 49, 50]}

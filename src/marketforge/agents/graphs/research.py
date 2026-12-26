@@ -90,7 +90,7 @@ async def emerging_signal_node(state: ResearchState) -> dict:
     return {
         "emerging_signals":       result.get("emerging_signals", []),
         "confirmed_adoptions":    result.get("confirmed_adoptions", []),
-        "mean_adoption_lag_days": result.get("mean_adoption_lag_days", 42.0),
+        "mean_adoption_lag_days": result.get("mean_adoption_lag_days"),
     }
 
 
@@ -106,7 +106,7 @@ async def merge_research_signals(state: ResearchState) -> dict:
     papers   = state.get("research_papers", [])
     signals  = state.get("emerging_signals", [])
     adoptions= state.get("confirmed_adoptions", [])
-    lag      = state.get("mean_adoption_lag_days", 42.0)
+    lag      = state.get("mean_adoption_lag_days")
 
     quality = "good" if (papers or signals) else "warning"
 

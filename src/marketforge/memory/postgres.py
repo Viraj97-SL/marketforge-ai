@@ -26,6 +26,7 @@ from marketforge.memory.columns import ensure_board_columns
 from marketforge.memory.migrations import migrate
 from marketforge.memory.scraper_tables import ensure_scraper_tables
 from marketforge.nlp.pay import job_pay, stored_basis
+from marketforge.research.store import ensure_research_table
 
 logger = structlog.get_logger(__name__)
 
@@ -576,6 +577,7 @@ def init_database() -> None:
     migrate(engine, _DDL)
     ensure_board_columns(engine)
     ensure_scraper_tables(engine)
+    ensure_research_table(engine)
     asked = settings.pipeline.postings_method
     if asked != 1:
         logger.warning(
@@ -751,6 +753,7 @@ class JobStore:
 
     def upsert_job(self, job: Any, run_id: str) -> None:
         import json as _json
+
         from marketforge.models.job import RawJob
         j: RawJob = job
         now = datetime.utcnow().isoformat()
@@ -946,6 +949,7 @@ class SnapshotStore:
     def upsert_snapshot(self, snap: Any) -> None:
         """Upsert a MarketSnapshot (or compatible dict) into weekly_snapshots."""
         import json as _json
+
         from marketforge.models.job import MarketSnapshot
         s: MarketSnapshot = snap if isinstance(snap, MarketSnapshot) else MarketSnapshot(**snap)
         now = datetime.utcnow().isoformat()

@@ -22,6 +22,7 @@ def at(day: int, hour: int = 8, month: int = 12) -> datetime:
         ("analysis", at(22), at(21, 7)),
         ("retrain", at(22), at(20, 2)),
         ("external_stats", at(24), at(1, 3)),
+        ("research", at(22), at(20, 4)),
         ("external_stats", at(1, 2), at(1, 3, month=11)),
     ],
 )
@@ -30,11 +31,11 @@ def test_last_due_time(job: str, now: datetime, due: datetime) -> None:
 
 
 def test_jobs_that_never_ran_are_due() -> None:
-    assert run_due_jobs({}, at(22)) == ["analysis", "retrain", "external_stats"]
+    assert run_due_jobs({}, at(22)) == ["analysis", "retrain", "external_stats", "research"]
 
 
 def test_only_jobs_older_than_their_last_slot_are_due() -> None:
-    last = {"analysis": at(17), "retrain": at(22), "external_stats": at(3)}
+    last = {"analysis": at(17), "retrain": at(22), "external_stats": at(3), "research": at(22)}
     assert run_due_jobs(last, at(22)) == ["analysis"]
 
 

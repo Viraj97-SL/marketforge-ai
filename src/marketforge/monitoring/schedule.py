@@ -39,15 +39,16 @@ SCHEDULE: Mapping[str, JobSchedule] = {
     "analysis": JobSchedule(time(7), timedelta(days=4), frozenset({MONDAY})),
     "retrain": JobSchedule(time(2), timedelta(days=5), frozenset({SUNDAY})),
     "external_stats": JobSchedule(time(3), timedelta(days=7), month_day=1),
+    "research": JobSchedule(time(4), timedelta(days=5), frozenset({SUNDAY})),
 }
-_RUN_AFTER_INGEST = ("analysis", "retrain", "external_stats")
+_RUN_AFTER_INGEST = ("analysis", "retrain", "external_stats", "research")
 
 
 def run_due_jobs(
     last_success: Mapping[str, datetime | None], now: datetime | None = None
 ) -> list[str]:
     """
-    Which of analysis, retrain and external_stats should run now, in order.
+    Which of analysis, retrain, external_stats and research should run now, in order.
 
     It starts nothing. The worker calls it after ingest, with
     `last_success_times()`, and runs the jobs it names.

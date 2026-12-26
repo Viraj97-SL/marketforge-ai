@@ -78,6 +78,7 @@ ROUTES: dict[str, str] = {
     f"{_MARKET}cities": "market",
     f"{_MARKET}company-mix": "market",
     f"{_MARKET}sponsorship-by-sector": "market",
+    f"{_MARKET}research": "market",
     f"{_MARKET}external/vacancy-trend": "market",
     f"{_MARKET}external/sponsor-verification": "market",
     f"{_MARKET}external/salary-benchmark": "market",
