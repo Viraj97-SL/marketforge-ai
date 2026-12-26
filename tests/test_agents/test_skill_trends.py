@@ -11,6 +11,7 @@ from sqlalchemy import Connection, create_engine, text
 from marketforge.agents.market_analysis.skill_trends import (
     COMPARABLE_FROM,
     NO_TRENDS,
+    role_growth,
     skill_trends,
 )
 from marketforge.memory.ranking import ranked
@@ -27,6 +28,7 @@ def conn() -> Iterator[Connection]:
             text("CREATE TABLE job_skills (job_id TEXT, skill TEXT, extraction_method TEXT)")
         )
         connection.execute(text("CREATE TABLE job_weeks (job_id TEXT, source TEXT, week_start)"))
+        connection.execute(text("CREATE TABLE jobs (job_id TEXT, role_category TEXT)"))
         yield connection
 
 
@@ -69,6 +71,25 @@ def test_a_week_with_missing_sources_is_not_compared(conn: Connection) -> None:
 def test_one_recorded_week_gives_no_trends(conn: Connection) -> None:
     _week(conn, FIRST, 40, {"RAG": 40})
     assert skill_trends(conn, "", SECOND) == NO_TRENDS
+
+
+def _roles(conn: Connection, week: date, roles: dict[str, int]) -> None:
+    _week(conn, week, sum(roles.values()), {})
+    names = [role for role, count in roles.items() for _ in range(count)]
+    for number, role in enumerate(names):
+        conn.execute(text("INSERT INTO jobs VALUES (:j, :r)"), {"j": f"{week}-{number}", "r": role})
+
+
+def test_role_growth_needs_enough_adverts(conn: Connection) -> None:
+    _roles(conn, FIRST, {"data_engineer": 20, "ai_engineer": 40, "nlp_engineer": 2})
+    _roles(conn, SECOND, {"data_engineer": 25, "ai_engineer": 30, "nlp_engineer": 8})
+    assert role_growth(conn, "", SECOND) == {"data_engineer": 25.0, "ai_engineer": -25.0}
+
+
+def test_a_repaired_source_is_not_growth(conn: Connection) -> None:
+    _roles(conn, FIRST, {"data_engineer": 12})
+    _roles(conn, SECOND, {"data_engineer": 200})
+    assert role_growth(conn, "", SECOND) == {}
 
 
 def test_ranked_puts_the_largest_first() -> None:

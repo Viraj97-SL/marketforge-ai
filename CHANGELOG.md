@@ -66,6 +66,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Hiring growth by role compared weeks with different job sources and showed figures such as +8,550%. It now uses the same two comparable weeks as the skill trends, and roles are neutral until then. (SPEC-007)
 - Skills guessed from the job's role are no longer stored or counted. Adverts with a very short text used to get a fixed list, such as NumPy and Matplotlib for every data scientist. Stored guesses stay in the table and are left out of every figure. (SPEC-007)
 - Almost every skill was listed as rising, because refreshed adverts left the week before nearly empty. (SPEC-007)
 - "Top" skills in career advice, reports and `/market/trending` were the first in PostgreSQL's key order, not the most frequent. (SPEC-007)
