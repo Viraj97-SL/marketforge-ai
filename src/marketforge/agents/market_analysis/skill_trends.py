@@ -1,5 +1,5 @@
 """
-Which skills appear in a clearly larger or smaller share of adverts than a week before.
+What changed from one week to the next: skills by share of adverts, roles by number.
 
 Counts come from market.job_weeks, which keeps every week in which an advert was
 seen. jobs.scraped_at cannot be used: each run moves it to the current week, so the
@@ -25,7 +25,7 @@ COMPARABLE_FROM = date(2027, 1, 11)
 RISE = 0.5
 FALL = -0.3
 MIN_ADVERTS = 10  # in the larger of the two weeks; below this a change is chance
-MIN_COVERAGE = 0.5  # adverts compared with the week before; less means missing sources
+MIN_COVERAGE = 0.5  # smaller week / larger week; less means that the sources differ
 MAX_LISTED = 20
 
 
@@ -72,8 +72,13 @@ def _compare(
     )
 
 
-def skill_trends(conn: Connection, prefix: str, week: date) -> SkillTrends:
-    """Compare the two latest recorded weeks up to `week`. prefix: "market." or ""."""
+class _Week(NamedTuple):
+    start: date
+    jobs: int
+
+
+def _comparable_weeks(conn: Connection, prefix: str, week: date) -> tuple[_Week, _Week] | None:
+    """The latest recorded week up to `week` and the one before, if a comparison is fair."""
     rows = conn.execute(
         text(f"""
             SELECT week_start, COUNT(DISTINCT job_id)
@@ -83,15 +88,52 @@ def skill_trends(conn: Connection, prefix: str, week: date) -> SkillTrends:
         """),
         {"week": str(week)},
     )
-    recorded = [(_as_date(week_start), jobs) for week_start, jobs in rows]
+    recorded = [_Week(_as_date(week_start), jobs) for week_start, jobs in rows]
     if len(recorded) < 2:
+        return None
+    latest, earlier = recorded
+    smaller, larger = sorted((latest.jobs, earlier.jobs))
+    if earlier.start < COMPARABLE_FROM or smaller < MIN_COVERAGE * larger:
+        return None
+    return latest, earlier
+
+
+def skill_trends(conn: Connection, prefix: str, week: date) -> SkillTrends:
+    """Skills whose share of adverts moved clearly. prefix: "market." or ""."""
+    weeks = _comparable_weeks(conn, prefix, week)
+    if weeks is None:
         return NO_TRENDS
-    (latest, jobs_now), (earlier, jobs_before) = recorded
-    if earlier < COMPARABLE_FROM or jobs_now < MIN_COVERAGE * jobs_before:
-        return NO_TRENDS
+    latest, earlier = weeks
     return _compare(
-        _skill_counts(conn, prefix, latest),
-        _skill_counts(conn, prefix, earlier),
-        jobs_now,
-        jobs_before,
+        _skill_counts(conn, prefix, latest.start),
+        _skill_counts(conn, prefix, earlier.start),
+        latest.jobs,
+        earlier.jobs,
     )
+
+
+def _role_counts(conn: Connection, prefix: str, week: date) -> dict[str, int]:
+    rows = conn.execute(
+        text(f"""
+            SELECT j.role_category, COUNT(DISTINCT j.job_id)
+            FROM {prefix}jobs j
+            JOIN {prefix}job_weeks w ON w.job_id = j.job_id
+            WHERE w.week_start = :week AND j.role_category IS NOT NULL
+            GROUP BY j.role_category
+        """),
+        {"week": str(week)},
+    )
+    return {role: count for role, count in rows}
+
+
+def role_growth(conn: Connection, prefix: str, week: date) -> dict[str, float]:
+    """Change in the number of adverts, in percent, for roles with enough of them."""
+    weeks = _comparable_weeks(conn, prefix, week)
+    if weeks is None:
+        return {}
+    now, before = (_role_counts(conn, prefix, week.start) for week in weeks)
+    return {
+        role: round(100 * (count / before[role] - 1), 1)
+        for role, count in now.items()
+        if before.get(role, 0) >= MIN_ADVERTS
+    }
