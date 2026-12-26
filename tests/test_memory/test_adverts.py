@@ -180,15 +180,15 @@ def test_wellfound_place_outside_the_big_cities(place: str, kept: bool) -> None:
 
 
 def test_recruiter_address_that_names_another_country() -> None:
-    """The search text often gives no place. The adverts are then stored as "UK"."""
+    """The stored place can be the recruiter's own office. Two US adverts said "London, UK"."""
     base = "https://www.harnham.com/job/1-ml-engineer"
     jobs = [
         _job(1, "recruiter_boards", f"{base}-ml-platform-usa/", "UK"),
         _job(2, "recruiter_boards", f"{base}-london-2/", "UK"),
-        _job(3, "recruiter_boards", f"{base}-usa/", "London"),
+        _job(3, "recruiter_boards", f"{base}-usa/", "London, UK"),
         _job(4, "recruiter_boards", f"{base}-fully-remote-usa/", "Remote"),
     ]
-    assert [j.job_id for j in uk_adverts(jobs)] == ["j2", "j3"]
+    assert [j.job_id for j in uk_adverts(jobs)] == ["j2"]
 
 
 def test_a_place_learned_later_replaces_the_general_one(engine: Engine) -> None:
