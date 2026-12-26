@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -149,6 +150,19 @@ class TestFigures:
         assert reply["median"] == website["salary_p50"]
         assert reply["sample_size"] == website["salary_sample_size"] == 12
 
+    async def test_salary_for_york_leaves_out_yorkshire(self, market: Db) -> None:
+        engine, prefix = market
+        with engine.begin() as conn:
+            for number in range(20, 32):
+                _add_job(conn, prefix, number, location="West Yorkshire", salary_min=150_000)
+        assert "no_figure" in await call("salary_range", city="York")
+
+    async def test_salary_for_a_city_counts_postcodes(self, market: Db) -> None:
+        engine, prefix = market
+        with engine.begin() as conn:
+            _add_job(conn, prefix, 20, location="EC1N 2NS", salary_min=58_000, salary_max=68_000)
+        assert (await call("salary_range", city="London"))["sample_size"] == 10
+
     async def test_places(self) -> None:
         reply = await call("hiring_places")
         website = await main.get_cities()
@@ -203,11 +217,19 @@ class TestSafety:
     async def test_descriptions_never_leave_the_server(self, market: Db) -> None:
         engine, prefix = market
         with engine.begin() as conn:
-            _add_job(conn, prefix, 50, title=f"ML\u202e\n{ATTACK} " + "x" * 400, url="javascript:x")
+            _add_job(
+                conn,
+                prefix,
+                50,
+                title=f"ML\u202e\U000e0041\u00ad\n{ATTACK} " + "x" * 400,
+                url="javascript:x",
+            )
         reply = await call("search_jobs", limit=20)
         hostile = next(job for job in reply["jobs"] if job["title"].startswith("ML"))
         assert len(hostile["title"]) <= 150
-        assert "\n" not in hostile["title"] and "\u202e" not in hostile["title"]
+        assert "\n" not in hostile["title"] and not {"\u202e", "\U000e0041", "\u00ad"} & set(
+            hostile["title"]
+        )
         assert hostile["link"] is None
         others = [job for job in reply["jobs"] if job is not hostile]
         assert len(others) == 12
@@ -234,7 +256,9 @@ class TestSafety:
             ):
                 assert (await client.call_tool(tool, arguments)).is_error
 
-    async def test_a_crash_tells_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def test_a_crash_tells_nothing(
+        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         def broken(*_: object) -> None:
             raise RuntimeError("postgresql://user:secret@db")
 
@@ -243,6 +267,7 @@ class TestSafety:
             result = await client.call_tool("hiring_places", {})
         assert result.is_error
         assert "secret" not in str(result.content)
+        assert "secret" not in caplog.text and "mcp.tool_failed" not in str(result.content)
 
 
 class TestAddress:
@@ -258,6 +283,19 @@ class TestAddress:
         headers = {**self.HEADERS, "Origin": "https://evil.example"}
         async with http() as web:
             assert (await web.post(URL, json=self.ASK, headers=headers)).status_code == 403
+
+    async def test_no_request_holds_a_stream_open(self) -> None:
+        """One address could otherwise use up a worker's streams."""
+        listen = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "subscriptions/listen",
+            "params": {"notifications": {"toolsListChanged": True}},
+        }
+        headers = {**self.HEADERS, "mcp-protocol-version": "2026-07-28"}
+        async with http() as web:
+            reply = await asyncio.wait_for(web.post(URL, json=listen, headers=headers), 5)
+        assert "error" in reply.json()
 
     async def test_off_means_not_found(self) -> None:
         transport = httpx2.ASGITransport(app=main.app)

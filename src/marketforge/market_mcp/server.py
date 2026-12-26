@@ -6,11 +6,14 @@ It keeps no sessions and needs no sign-in. Every tool only reads.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
 from typing import Annotated
 
+import structlog
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
@@ -28,6 +31,10 @@ from marketforge.market_mcp.tools import (
 from marketforge.web.errors import error_response
 from marketforge.web.request_id import request_id_of
 
+logger = structlog.get_logger(__name__)
+# The package logs tool names that a caller typed, and errors with their values.
+logging.getLogger("mcp").setLevel(logging.CRITICAL)
+
 INSTRUCTIONS = """\
 Real figures about UK AI and machine learning jobs, counted from collected adverts.
 - Give the sample size and the period or week with every figure, and link to `more`.
@@ -38,6 +45,15 @@ City = Annotated[str | None, Field(max_length=60, description="A UK city, such a
 SkillText = Annotated[str, Field(min_length=1, max_length=60)]
 
 
+async def _answer(tool: str, reply: Awaitable[Reply]) -> Reply:
+    """The reply. An error is logged by type only, because its text can hold data."""
+    try:
+        return await reply
+    except Exception as exc:
+        logger.error("mcp.tool_failed", tool=tool, error_type=type(exc).__name__)
+        raise ToolError("The figures are not available right now. Do not estimate them.") from None
+
+
 def build_server(tools: MarketTools) -> MCPServer:
     """The server with its seven tools."""
     server = MCPServer(
@@ -46,6 +62,7 @@ def build_server(tools: MarketTools) -> MCPServer:
         website_url=SITE,
         instructions=INSTRUCTIONS,
         log_level=None,  # the API has its own logging
+        subscriptions=False,  # nothing changes between requests, and each would hold a stream open
     )
 
     def tool(title: str) -> ToolAnnotations:
@@ -60,7 +77,7 @@ def build_server(tools: MarketTools) -> MCPServer:
     @server.tool(annotations=tool("Market overview"))
     async def market_overview() -> Reply:
         """This week's UK AI job market: number of adverts, work model and visa sponsorship."""
-        return await tools.market_overview()
+        return await _answer("market_overview", tools.market_overview())
 
     @server.tool(annotations=tool("Most requested skills"))
     async def top_skills(
@@ -69,24 +86,24 @@ def build_server(tools: MarketTools) -> MCPServer:
         limit: Annotated[int, Field(ge=1, le=30)] = 15,
     ) -> Reply:
         """The skills UK AI job adverts ask for most, with the share of adverts for each."""
-        return await tools.top_skills(role, period, limit)
+        return await _answer("top_skills", tools.top_skills(role, period, limit))
 
     @server.tool(annotations=tool("Rising and falling skills"))
     async def skill_trends() -> Reply:
         """Skills asked for clearly more or less often than the week before."""
-        return await tools.skill_trends()
+        return await _answer("skill_trends", tools.skill_trends())
 
     @server.tool(annotations=tool("Advertised pay"))
     async def salary_range(
         role: Role = "all", level: Level = "all", city: City = None, work_model: Model = "all"
     ) -> Reply:
         """Yearly pay in pounds advertised in the UK: lower quarter, median, upper quarter."""
-        return await tools.salary_range(role, level, city, work_model)
+        return await _answer("salary_range", tools.salary_range(role, level, city, work_model))
 
     @server.tool(annotations=tool("Where the jobs are"))
     async def hiring_places() -> Reply:
         """The ten UK cities with the most AI job adverts this week."""
-        return await tools.hiring_places()
+        return await _answer("hiring_places", tools.hiring_places())
 
     @server.tool(annotations=tool("Search current adverts"))
     async def search_jobs(
@@ -112,7 +129,7 @@ def build_server(tools: MarketTools) -> MCPServer:
         role: Role = "all",
     ) -> Reply:
         """Compare someone's skills with what adverts for a role ask for. Nothing is stored."""
-        return await tools.skill_gap(skills, role)
+        return await _answer("skill_gap", tools.skill_gap(skills, role))
 
     return server
 

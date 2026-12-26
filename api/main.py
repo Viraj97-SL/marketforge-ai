@@ -751,6 +751,22 @@ def _rolling_top_skills(engine, is_sqlite: bool, role_category: str, days: int |
     return {skill: cnt for skill, cnt in rows}
 
 
+def _counted_skills(role_category: str, days: int | None) -> dict:
+    """The ranking of _rolling_top_skills and the number of adverts behind it, cached as one."""
+    from marketforge.memory.postgres import get_sync_engine
+
+    cache_key = f"counted_skills:{role_category}:{days}"
+    if cached := cache.get(cache_key):
+        return cached
+    engine = get_sync_engine()
+    result = {
+        "sample_size": _rolling_sample(role_category, days),
+        "top_skills":  _rolling_top_skills(engine, engine.dialect.name == "sqlite", role_category, days),
+    }
+    cache.set(cache_key, result)
+    return result
+
+
 def _rolling_sample(role_category: str, days: int | None) -> int:
     """Number of adverts that _rolling_top_skills counts over."""
     from marketforge.memory.postgres import get_sync_engine
@@ -1037,6 +1053,7 @@ def _cleaned_salary_midpoints(
     experience_level: str,
     location: str,
     work_model: str = "all",
+    city: str | None = None,
 ) -> list[float]:
     """Sorted, outlier-cleaned salary midpoints for the given filters — the
     single source of truth for every salary stat derived from market.jobs
@@ -1083,6 +1100,10 @@ def _cleaned_salary_midpoints(
         conditions.append("work_model = :wm")
         params["wm"] = work_model.lower()
 
+    if city:
+        with engine.connect() as conn:
+            _only_in_city(conn, table, city, "location", conditions, params)
+
     where = " AND ".join(conditions)
 
     with engine.connect() as conn:
@@ -1098,6 +1119,38 @@ def _cleaned_salary_midpoints(
     return midpoints
 
 
+def _salary_in_city(role_category: str, experience_level: str, city: str | None, work_model: str) -> dict | None:
+    """The salary benchmark, for a city as we count it. None when too few adverts state their pay."""
+    from marketforge.memory.postgres import get_sync_engine
+    from marketforge.utils.stats import MIN_SALARY_SAMPLE_SIZE
+
+    cache_key = f"salary_in_city:{role_category}:{experience_level}:{city}:{work_model}"
+    if cached := cache.get(cache_key):
+        return cached
+    engine    = get_sync_engine()
+    is_sqlite = engine.dialect.name == "sqlite"
+    midpoints = _cleaned_salary_midpoints(
+        engine, is_sqlite, role_category, experience_level, "all", work_model, city
+    )
+    if len(midpoints) < MIN_SALARY_SAMPLE_SIZE:
+        return None
+    result = _salary_summary(midpoints)
+    cache.set(cache_key, result)
+    return result
+
+
+def _salary_summary(midpoints: list[float]) -> dict:
+    from marketforge.utils.stats import percentile
+
+    return {
+        "salary_p25": percentile(midpoints, 25),
+        "salary_p50": percentile(midpoints, 50),
+        "salary_p75": percentile(midpoints, 75),
+        "salary_sample_size": len(midpoints),
+        "week_start": str(date.today()),
+    }
+
+
 def _compute_salary_from_jobs(
     engine,
     is_sqlite: bool,
@@ -1106,21 +1159,13 @@ def _compute_salary_from_jobs(
     location: str,
     work_model: str = "all",
 ) -> dict | None:
-    from marketforge.utils.stats import percentile, MIN_SALARY_SAMPLE_SIZE
+    from marketforge.utils.stats import MIN_SALARY_SAMPLE_SIZE
 
     try:
         midpoints = _cleaned_salary_midpoints(engine, is_sqlite, role_category, experience_level, location, work_model)
-        n = len(midpoints)
-        if n < MIN_SALARY_SAMPLE_SIZE:
+        if len(midpoints) < MIN_SALARY_SAMPLE_SIZE:
             return None
-
-        return {
-            "salary_p25": percentile(midpoints, 25),
-            "salary_p50": percentile(midpoints, 50),
-            "salary_p75": percentile(midpoints, 75),
-            "salary_sample_size": n,
-            "week_start": str(date.today()),
-        }
+        return _salary_summary(midpoints)
     except Exception as exc:
         logger.warning("salary_from_jobs.error", error_type=type(exc).__name__)
         return None
@@ -1247,6 +1292,16 @@ def _places_abroad(conn: Any, jobs_table: str) -> list[str]:
 
     rows = conn.execute(text(f"SELECT DISTINCT location FROM {jobs_table} WHERE location IS NOT NULL"))
     return [location for (location,) in rows if is_outside_uk(location)]
+
+
+def _only_in_city(
+    conn: Any, jobs_table: str, city: str, column: str, conditions: list[str], params: dict
+) -> None:
+    """Add the condition for a city. A text search would find "Yorkshire" for York."""
+    places = _places_in(conn, jobs_table, city)
+    names = [f"place_{i}" for i in range(len(places))]
+    conditions.append(f"{column} IN (:{', :'.join(names)})" if names else "1 = 0")
+    params.update(zip(names, places, strict=True))
 
 
 def _places_in(conn: Any, jobs_table: str, city: str) -> list[str]:
@@ -1885,11 +1940,8 @@ def _find_jobs(
 
     with engine.connect() as conn:
         abroad = _places_abroad(conn, jobs_t)
-        places = _places_in(conn, jobs_t, city) if city else []
-    if city:
-        names = [f"place_{i}" for i in range(len(places))]
-        conditions.append(f"j.location IN (:{', :'.join(names)})" if names else "1 = 0")
-        params.update(zip(names, places, strict=True))
+        if city:
+            _only_in_city(conn, jobs_t, city, "j.location", conditions, params)
     if abroad:
         names = [f"abroad_{i}" for i in range(len(abroad))]
         conditions.append(f"(j.location IS NULL OR j.location NOT IN (:{', :'.join(names)}))")
@@ -1963,10 +2015,9 @@ def _find_jobs(
 
 mcp_endpoint = McpEndpoint(build_server(MarketTools(MarketData(
     snapshot=lambda: get_market_snapshot(week=None),
-    skills=lambda role, days: get_top_skills(role, None, days),
-    skill_sample=_rolling_sample,
+    skills=_counted_skills,
     trending=lambda: get_trending_skills(7),
-    salary=get_salary_benchmark,
+    salary=_salary_in_city,
     cities=get_cities,
     jobs=_find_jobs,
 ))))
