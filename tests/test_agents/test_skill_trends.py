@@ -28,7 +28,9 @@ def conn() -> Iterator[Connection]:
             text("CREATE TABLE job_skills (job_id TEXT, skill TEXT, extraction_method TEXT)")
         )
         connection.execute(text("CREATE TABLE job_weeks (job_id TEXT, source TEXT, week_start)"))
-        connection.execute(text("CREATE TABLE jobs (job_id TEXT, role_category TEXT)"))
+        connection.execute(
+            text("CREATE TABLE jobs (job_id TEXT, role_category TEXT, merged_into TEXT)")
+        )
         yield connection
 
 
@@ -77,7 +79,10 @@ def _roles(conn: Connection, week: date, roles: dict[str, int]) -> None:
     _week(conn, week, sum(roles.values()), {})
     names = [role for role, count in roles.items() for _ in range(count)]
     for number, role in enumerate(names):
-        conn.execute(text("INSERT INTO jobs VALUES (:j, :r)"), {"j": f"{week}-{number}", "r": role})
+        conn.execute(
+            text("INSERT INTO jobs (job_id, role_category) VALUES (:j, :r)"),
+            {"j": f"{week}-{number}", "r": role},
+        )
 
 
 def test_role_growth_needs_enough_adverts(conn: Connection) -> None:

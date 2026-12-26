@@ -333,7 +333,14 @@ def test_many_callers_cannot_take_the_whole_service(monkeypatch: pytest.MonkeyPa
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b""})
 
-    async def ask() -> int:
+    async def arrived() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"{}", "more_body": False}
+
+    async def never() -> dict[str, Any]:
+        await asyncio.sleep(60)
+        raise AssertionError
+
+    async def ask(receive: Any = arrived) -> int:
         found: list[int] = []
 
         async def send(message: Any) -> None:
@@ -341,11 +348,13 @@ def test_many_callers_cannot_take_the_whole_service(monkeypatch: pytest.MonkeyPa
                 found.append(message["status"])
 
         scope = {"type": "http", "method": "POST", "path": "/mcp", "headers": []}
-        await endpoint(scope, None, send)  # type: ignore[arg-type]
+        await endpoint(scope, receive, send)
         return found[0]
 
     async def go() -> tuple[list[int], int]:
         endpoint._app = slow
+        # Senders that never finish are refused and take no place.
+        assert await asyncio.gather(*(ask(never) for _ in range(3))) == [400, 400, 400]
         waiting = [asyncio.create_task(ask()) for _ in range(5)]
         await asyncio.sleep(0.3)
         release.set()

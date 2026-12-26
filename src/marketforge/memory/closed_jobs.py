@@ -83,12 +83,26 @@ def _board_jobs(conn: Connection, prefix: str) -> dict[str, list[dict[str, Any]]
     return jobs
 
 
-def _note(lists: _Lists, now: datetime) -> Counter[str]:
+def _all_boards(conn: Connection, prefix: str) -> list[Board]:
+    """Also the paused and lost boards: their jobs are not on the boards that were read."""
+    rows = conn.execute(
+        text(
+            f"SELECT platform, name, company FROM {prefix}company_boards WHERE status <> 'pending'"
+        )
+    )
+    return [Board(platform, name, company) for platform, name, company in rows]
+
+
+def _note(
+    boards: Iterable[Board], listed: Mapping[str, frozenset[str]], now: datetime
+) -> Counter[str]:
     prefix, is_sqlite = _tables()
     stamp = now.replace(tzinfo=None).isoformat() if is_sqlite else now.isoformat()
     done: Counter[str] = Counter()
     update = f"UPDATE {prefix}jobs SET {{}} WHERE job_id = :id"
     with postgres.get_sync_engine().begin() as conn:
+        known = {board.key: board for board in [*_all_boards(conn, prefix), *boards]}
+        lists = _lists(known.values(), listed)
         for job_id, seen_as in _board_jobs(conn, prefix).items():
             shown = [lists.shows(s["company"], s["source_job_id"]) for s in seen_as]
             since, closed = seen_as[0]["missing_since"], seen_as[0]["closed_on"]
@@ -121,7 +135,7 @@ def note_boards(
     `listed` holds the IDs on each board that was read in full.
     """
     try:
-        done = _note(_lists(boards, listed), now or datetime.now(UTC))
+        done = _note(boards, listed, now or datetime.now(UTC))
     except Exception as exc:
         logger.error("closed_jobs.failed", error=type(exc).__name__)
         return

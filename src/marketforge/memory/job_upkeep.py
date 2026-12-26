@@ -54,7 +54,9 @@ def job_key(job: Row) -> tuple[str, str, str] | None:
 
 
 def _states_pay(job: Row) -> bool:
-    return job["salary_min"] is not None or job["salary_max"] is not None
+    """False also for an amount that the source guessed."""
+    stated = job["salary_min"] is not None or job["salary_max"] is not None
+    return stated and job["salary_basis"] != "estimated"
 
 
 def _pay_differs(one: Row, other: Row) -> bool:

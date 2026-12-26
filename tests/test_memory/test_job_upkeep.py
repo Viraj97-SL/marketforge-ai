@@ -151,6 +151,14 @@ def test_the_kept_job_takes_pay_as_a_whole_and_says_from_where(db: Db) -> None:
     assert origin == {"pay": "adz", "posted_date": "adz"}
 
 
+def test_a_guessed_amount_is_never_taken_over(db: Db) -> None:
+    add(db, "reed")
+    add(db, "adz", "adzuna", salary_min=75_000, salary_max=75_000, salary_basis="estimated")
+    tidy_jobs(NOW)
+    assert shown(db) == {"reed"}
+    assert stored(db, "reed")["salary_min"] is None
+
+
 def test_the_employers_own_board_takes_over_with_all_copies(db: Db) -> None:
     add(db, "adz", "adzuna")
     add(db, "reed")
@@ -236,6 +244,20 @@ def test_a_company_with_two_boards_needs_both(board_job: Db) -> None:
     second = Board("greenhouse", "acme-research", "Acme AI")
     for day in range(3):
         note_boards([GH, second], WITHOUT, NOW + day * DAY)
+    assert stored(board_job, "gh_1")["missing_since"] is None
+
+
+def test_a_paused_board_of_the_same_company_counts_as_not_read(board_job: Db) -> None:
+    engine, prefix = board_job
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                f"INSERT INTO {prefix}company_boards (platform, name, company, status)"
+                " VALUES ('greenhouse', 'acmeuk', 'Acme AI', 'paused')"
+            )
+        )
+    for day in range(3):
+        note_boards([GH], WITHOUT, NOW + day * DAY)
     assert stored(board_job, "gh_1")["missing_since"] is None
 
 

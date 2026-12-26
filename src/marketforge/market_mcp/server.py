@@ -18,7 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from marketforge.market_mcp.tools import (
     SITE,
@@ -184,8 +184,43 @@ class McpEndpoint:
         else:
             await self._in_turn(self._app, scope, receive, send)
 
+    @staticmethod
+    async def _whole_body(receive: Receive) -> Receive | None:
+        """
+        The request once all of it is here, or None when it takes too long.
+
+        It is read before a place is taken, or a few slow senders would hold them all.
+        The app already refuses bodies over 64 KB.
+        """
+        body = b""
+        try:
+            async with asyncio.timeout(MAX_WAIT_S):
+                more = True
+                while more:
+                    message = await receive()
+                    if message["type"] == "http.disconnect":
+                        return None
+                    body += message.get("body", b"")
+                    more = message.get("more_body", False)
+        except TimeoutError:
+            return None
+        sent = False
+
+        async def replay() -> Message:
+            nonlocal sent
+            if sent:
+                return await receive()
+            sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        return replay
+
     async def _in_turn(self, app: ASGIApp, scope: Scope, receive: Receive, send: Send) -> None:
         places = self._places
+        whole = await self._whole_body(receive)
+        if whole is None:
+            await error_response("bad_request", request_id_of(scope))(scope, receive, send)
+            return
         try:
             await asyncio.wait_for(places.acquire(), MAX_WAIT_S)
         except TimeoutError:
@@ -194,6 +229,6 @@ class McpEndpoint:
             await busy(scope, receive, send)
             return
         try:
-            await app(scope, receive, send)
+            await app(scope, whole, send)
         finally:
             places.release()
