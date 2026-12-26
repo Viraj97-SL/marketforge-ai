@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- 44 more company boards, found by the board finder on the companies' own websites and confirmed by their feeds on 2026-12-26. The list now has 111. (SPEC-003)
+- The finder recognises Greenhouse jobs that a company shows on its own site (`gh_jid` in the link). (SPEC-003)
 - `python -m evals tools`: 20 questions that check whether a model picks the right market tool and quotes only its figures. (SPEC-008)
 - `/api/v1/market/research`: recent arXiv papers on topics that UK adverts name, with the number of adverts and a one-sentence AI summary. The worker's new weekly `research` job collects them, at most one request every three seconds and $0.05 per run. No forecasts and no scores. (SPEC-008)
 - Market tools for Claude: an MCP server at `/mcp` with seven read-only tools. They use the website's own functions, give the sample size and period, and say so when there is too little data. `MCP_ENABLED=false` switches them off. New dependency: `mcp` 2.4. (SPEC-008)
@@ -69,6 +71,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Paper titles no longer show raw LaTeX. (SPEC-008)
+- The board finder goes to the list of vacancies first, reads translated pages last, and prefers a page whose address is about careers to one that only names staff. (SPEC-003)
+- AI scraper: a label such as "Location:" is no longer stored as part of the place, calls for interest without a vacancy are left out, and a page without jobs is reported as such. (SPEC-003)
 - A failure of the `search_jobs` tool is now logged like that of the other tools. (SPEC-008)
 - The unused emerging-technology agent put words from paper titles into SQL, and fell back to an invented six-week delay. Words are now passed as values, and without a measured delay it predicts nothing. (SPEC-008)
 - Hiring growth by role compared weeks with different job sources and showed figures such as +8,550%. It now uses the same two comparable weeks as the skill trends, and roles are neutral until then. (SPEC-007)

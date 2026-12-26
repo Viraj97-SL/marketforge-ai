@@ -23,7 +23,14 @@ from marketforge.agents.data_collection.source_health import (
 )
 from marketforge.connectors.ats import Board
 from marketforge.connectors.ats.confirm import Feed, confirm_url, read_feed
-from marketforge.connectors.board_links import careers_links, find_boards, same_site, site_domain
+from marketforge.connectors.board_links import (
+    careers_links,
+    find_boards,
+    is_careers_address,
+    listing_links,
+    same_site,
+    site_domain,
+)
 from marketforge.connectors.company_names import compare, compare_board_name
 from marketforge.connectors.page_fetcher import ROBOTS_REASONS, Page, PageFetchError
 from marketforge.connectors.page_kind import job_like, page_kind
@@ -97,7 +104,11 @@ def judge(site: CompanySite, board: Board, feed: Feed, only_board: bool) -> tupl
 
 
 def _careers_page(visit: _Visit) -> tuple[str, bool]:
-    """(address, needs a browser) of the page with the most job titles after the home page."""
+    """
+    (address, needs a browser) of the page with the most job titles after the home page.
+
+    Titles also appear on pages about staff, so an address about careers comes first.
+    """
     if len(visit.pages) < 2:
         return "", False
     domain = site_domain(visit.pages[0].url)
@@ -105,7 +116,7 @@ def _careers_page(visit: _Visit) -> tuple[str, bool]:
     cleaned = [(page, clean(page.text, page.url)) for page in own]
     if not cleaned:
         return "", False
-    page, shown = max(cleaned, key=lambda item: job_like(item[1]))
+    page, shown = max(cleaned, key=lambda i: (is_careers_address(i[0].url), job_like(i[1])))
     return page.url, page_kind(page.text, shown) == "needs_browser"
 
 
@@ -183,7 +194,9 @@ class BoardFinder:
             seen.add(page.url)
             visit.pages.append(page)
             if same_site(page.url, domain):
-                queue += careers_links(page.text, page.url)
+                # The list of jobs next: a careers page can link to many other pages.
+                listing = listing_links(page.text, page.url)
+                queue = [*listing, *queue, *careers_links(page.text, page.url)]
 
     async def _confirm(self, site: CompanySite, visit: _Visit) -> tuple[Match, ...]:
         linked: dict[str, tuple[Board, str]] = {}

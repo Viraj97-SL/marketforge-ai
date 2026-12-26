@@ -43,6 +43,16 @@ _STEP = re.compile(
 )
 _COMBINATOR = re.compile(r"\s*>\s*|\s+")
 _HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+_PLACE_LABEL = re.compile(
+    r"^(?:(?:job|work|office)\s+)?(?:locations?|office)(?:\s*:\s*|\s+[–-]\s+)", re.I
+)
+_NOT_A_VACANCY = re.compile(
+    # Not the word alone: "Speculative Decoding" is a subject, "Talent Network" can be a team.
+    r"\bspeculative (?:applica|talent|pipeline|pool|cv|role)|\bspeculative\W*$"
+    r"|\btalent (?:pool|community)\b|\bjoin (?:our|the) talent\b|\bgeneral application\b"
+    r"|\bexpressions? of interest\b|\bregister (?:your )?interest\b",
+    re.I,
+)
 _NOT_SHOWN = ("script", "style", "template", "noscript", "svg", "iframe", "object")
 
 _DAY_FIRST = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})\b")
@@ -193,9 +203,10 @@ def _work_model(location: str) -> WorkModel:
 
 
 def _job(card: Tag, recipe: Recipe, page: CleanPage, company: str, found: Any) -> RawJob | None:
-    title, stated = found
+    title = found[0]
+    stated = _PLACE_LABEL.sub("", found[1])
     location = uk_location([Place(stated)])
-    if location is None or not is_ai_ml_title(title):
+    if location is None or not is_ai_ml_title(title) or _NOT_A_VACANCY.search(title):
         return None
     text = _shown(card)
     url = _link(card, recipe, page.url)

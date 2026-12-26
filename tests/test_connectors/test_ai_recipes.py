@@ -130,7 +130,49 @@ def test_a_hostile_selector_is_refused_quickly() -> None:
     assert time.perf_counter() - started < 1
 
 
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Data Science - Speculative Talent Pipeline",
+        "ML Engineers: join our talent community",
+        "AI Engineer (general application)",
+        "Data Scientist - register your interest",
+        "Data Scientist (Speculative)",
+    ],
+)
+def test_a_call_for_interest_is_not_a_vacancy(title: str) -> None:
+    found = run(page(card(title, "London")))
+    assert (len(found.verified), found.jobs) == (1, ())
+
+
+def test_words_like_those_in_a_real_title_are_kept() -> None:
+    titles = [
+        "Machine Learning Engineer, Talent",
+        "Data Scientist, Pipeline Integrity",
+        "Research Engineer, Speculative Decoding",
+        "Machine Learning Engineer - Talent Network",
+    ]
+    found = run(page(*[card(title, "London") for title in titles]))
+    assert [job.title for job in found.jobs] == titles
+
+
 class TestPlaces:
+    @pytest.mark.parametrize(
+        ("shown", "stored"),
+        [
+            ("Location: United Kingdom", "United Kingdom"),
+            ("LOCATION : London", "London"),
+            ("Job location - Leeds", "Leeds"),
+            ("Office: Bristol, UK", "Bristol, UK"),
+            ("Locations: London", "London"),
+            ("Office-based, London", "Office-based, London"),
+            ("Location-flexible, UK", "Location-flexible, UK"),
+        ],
+    )
+    def test_a_label_is_not_part_of_the_place(self, shown: str, stored: str) -> None:
+        [job] = run(page(card("ML Engineer", shown))).jobs
+        assert job.location == stored
+
     @pytest.mark.parametrize("place", ["London, Ontario", "Cambridge, MA", "Berlin", "Remote"])
     def test_places_that_are_not_in_the_uk_are_left_out(self, place: str) -> None:
         found = run(page(card("ML Engineer", place)))

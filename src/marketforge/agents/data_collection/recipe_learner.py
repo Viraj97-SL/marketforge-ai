@@ -196,13 +196,23 @@ async def _ask(
             budget.settle(spent, size)
 
 
+def _why_invalid(error: ValidationError) -> str:
+    """The rules allow no answer for a page without jobs, so "" there is not a faulty reply."""
+    problems = error.errors()
+    fields = sorted({".".join(map(str, p["loc"])) or "reply" for p in problems})
+    if any(p["input"] != "" for p in problems):
+        return f"reply does not match the schema: {', '.join(fields)}"
+    if "recipe.card" in fields:
+        return "the model saw no jobs"
+    return f"the page shows no {', '.join(f.removeprefix('recipe.') for f in fields)} for a job"
+
+
 def check_reply(text: str, page: CleanPage, company: str) -> Lesson:
     """Accept a recipe only when the page confirms everything in the reply (FR-12)."""
     try:
         reply = Reply.model_validate_json(text)
     except ValidationError as exc:
-        fields = {".".join(map(str, e["loc"])) or "reply" for e in exc.errors()}
-        return Lesson(reason=f"reply does not match the schema: {', '.join(sorted(fields))}"[:200])
+        return Lesson(reason=_why_invalid(exc)[:200])
     claimed = [(job.title.strip(), job.location.strip()) for job in reply.jobs]
     invented = tuple(
         Quarantined(title[:200], location[:200], f"model: {why}")
