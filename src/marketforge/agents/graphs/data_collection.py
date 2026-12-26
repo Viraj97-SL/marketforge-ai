@@ -44,6 +44,7 @@ from marketforge.agents.data_collection.additional_agents import (
 )
 from marketforge.agents.data_collection.ai_scraper_agent import AIScraperAgent
 from marketforge.agents.data_collection.funding_news_agent import FundingNewsDeepDiscoveryAgent
+from marketforge.agents.data_collection.gate import uk_adverts
 from marketforge.agents.data_collection.persistence import save_collection
 from marketforge.agents.data_collection.source_health import (
     classify,
@@ -146,7 +147,7 @@ async def run_scraper(state: DataCollectionState) -> dict:
     with collect_fetches() as fetches:
         try:
             result = await agent.run(state.get("scraper_context", {}))
-            jobs   = result.get("jobs", [])
+            jobs   = uk_adverts(result.get("jobs", []))
         except Exception as exc:
             jobs, error = [], type(exc).__name__
             record_crash(exc)

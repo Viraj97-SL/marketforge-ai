@@ -54,3 +54,8 @@
 **Assumed:** `top_skills` comes back in the order it was saved, largest first.
 **Actually:** PostgreSQL orders the keys itself. SQLite, used in most tests, keeps them, so the tests passed.
 **Now:** every reader that takes "the first ten" goes through `memory.ranking.ranked()`.
+
+## 2026-12-26: A rule in one of two collection paths is a rule in none (SPEC-004)
+**Assumed:** jobs abroad were dropped at collection, because `DataCollectionLeadAgent` drops them and a test proves it.
+**Actually:** production runs `agents/graphs/data_collection.py`, a second version of the same flow without the rule. Wellfound also stored every job as "UK", so no reader could tell.
+**Now:** both use `data_collection/gate.py`, and the test runs the graph's own step.

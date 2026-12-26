@@ -16,6 +16,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import re
+
 import httpx
 import structlog
 
@@ -41,6 +43,16 @@ _ATS_TRANSPORT: httpx.AsyncBaseTransport | None = None   # replaced in tests
 # ══════════════════════════════════════════════════════════════════════════════
 # WellfoundDeepScoutAgent
 # ══════════════════════════════════════════════════════════════════════════════
+
+# "Data Scientist at Acme • London • Remote (Work from Home) | Wellfound"
+_WELLFOUND_PLACE = re.compile(r"\sat\s[^•]+•\s*(.+?)\s*(?:[|\-–—]\s*Wellfound.*)?$")
+
+
+def wellfound_place(title: str) -> str | None:
+    """The places that the title of a Wellfound advert states after the employer."""
+    match = _WELLFOUND_PLACE.search(title)
+    return match[1] if match else None
+
 
 class WellfoundDeepScoutAgent(DeepAgent):
     """
@@ -115,7 +127,7 @@ class WellfoundDeepScoutAgent(DeepAgent):
                     seen.add(key)
                     all_jobs.append(RawJob(
                         job_id=stable_job_id("wellfound", url),
-                        title=title, company=company, location="UK",
+                        title=title, company=company, location=wellfound_place(title) or "UK",
                         description=content[:8000], url=url,
                         source="wellfound", is_startup=True,
                     ))

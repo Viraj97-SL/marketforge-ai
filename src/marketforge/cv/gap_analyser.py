@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 import structlog
 
+from marketforge.connectors.adverts import shown_jobs
 from marketforge.memory.skill_rows import found_skills
 from marketforge.nlp.taxonomy import canonicalise, category_of, split_compound_term
 
@@ -256,7 +257,7 @@ def _fetch_market_data(target_role: str = "") -> dict | None:
         engine    = get_sync_engine()
         is_sqlite = engine.dialect.name == "sqlite"
         role_cat  = _normalise_role(target_role) if target_role else "other"
-        jobs_t    = "jobs"       if is_sqlite else "market.jobs"
+        jobs_t    = shown_jobs(is_sqlite)
         skills_t  = found_skills(is_sqlite)
         snap_t    = "weekly_snapshots" if is_sqlite else "market.weekly_snapshots"
 
