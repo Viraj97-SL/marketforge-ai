@@ -15,6 +15,7 @@ import structlog
 
 from marketforge.agents.base import DeepAgent
 from marketforge.agents.market_analysis.skill_trends import skill_trends
+from marketforge.connectors.adverts import shown_jobs
 from marketforge.connectors.places import city_of, is_outside_uk
 from marketforge.memory.postgres import get_sync_engine
 from marketforge.memory.skill_rows import found_skills
@@ -31,6 +32,11 @@ def _t(name: str) -> str:
     """Return schema-prefixed table name (skips prefix for SQLite)."""
     engine = _engine()
     return name if engine.dialect.name == "sqlite" else f"market.{name}"
+
+
+def _jobs() -> str:
+    """The stored jobs that a figure may count, as a subquery."""
+    return shown_jobs(_engine().dialect.name == "sqlite")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -76,7 +82,7 @@ class SkillDemandAnalystAgent(DeepAgent):
             curr_rows = conn.execute(text(f"""
                 SELECT js.skill, COUNT(*) as cnt
                 FROM {skills_t} js
-                JOIN {_t('jobs')} j ON j.job_id = js.job_id
+                JOIN {_jobs()} j ON j.job_id = js.job_id
                 WHERE j.scraped_at >= :since
                 GROUP BY js.skill
                 ORDER BY cnt DESC
@@ -90,7 +96,7 @@ class SkillDemandAnalystAgent(DeepAgent):
             role_rows = conn.execute(text(f"""
                 SELECT j.role_category, js.skill, COUNT(*) as cnt
                 FROM {skills_t} js
-                JOIN {_t('jobs')} j ON j.job_id = js.job_id
+                JOIN {_jobs()} j ON j.job_id = js.job_id
                 WHERE j.scraped_at >= :since
                   AND j.role_category IS NOT NULL
                   AND j.role_category != 'other'
@@ -108,7 +114,7 @@ class SkillDemandAnalystAgent(DeepAgent):
                 fallback_rows = conn.execute(text(f"""
                     SELECT js.skill, COUNT(*) as cnt
                     FROM {skills_t} js
-                    JOIN {_t('jobs')} j ON j.job_id = js.job_id
+                    JOIN {_jobs()} j ON j.job_id = js.job_id
                     WHERE j.scraped_at >= :since
                     GROUP BY js.skill
                     ORDER BY cnt DESC
@@ -232,7 +238,7 @@ class SalaryIntelligenceAgent(DeepAgent):
             with engine.connect() as conn:
                 rows = conn.execute(text(f"""
                     SELECT salary_min, salary_max, role_category, experience_level
-                    FROM {_t('jobs')}
+                    FROM {_jobs()} j
                     WHERE scraped_at >= :since
                       AND (salary_min IS NOT NULL OR salary_max IS NOT NULL)
                       AND salary_currency = 'GBP'
@@ -241,7 +247,7 @@ class SalaryIntelligenceAgent(DeepAgent):
                 """), {"since": since}).fetchall()
 
                 total_jobs = conn.execute(text(f"""
-                    SELECT COUNT(*) FROM {_t('jobs')} WHERE scraped_at >= :since
+                    SELECT COUNT(*) FROM {_jobs()} j WHERE scraped_at >= :since
                 """), {"since": since}).scalar() or 1
             if len(rows) >= self.MIN_SAMPLE_SIZE:
                 break
@@ -370,7 +376,7 @@ class SponsorshipTrackerAgent(DeepAgent):
                     SUM(CASE WHEN offers_sponsorship = FALSE THEN 1 ELSE 0 END) as no_sponsor,
                     role_category,
                     company_stage
-                FROM {_t('jobs')}
+                FROM {_jobs()} j
                 WHERE scraped_at >= :since
                   AND offers_sponsorship IS NOT NULL
                 GROUP BY role_category, company_stage
@@ -382,7 +388,7 @@ class SponsorshipTrackerAgent(DeepAgent):
                 SELECT
                     COUNT(*) as total,
                     SUM(CASE WHEN offers_sponsorship = TRUE THEN 1 ELSE 0 END) as sponsored
-                FROM {_t('jobs')}
+                FROM {_jobs()} j
                 WHERE scraped_at >= :since
             """), {"since": week}).fetchone()
 
@@ -481,7 +487,7 @@ class HiringVelocityAgent(DeepAgent):
         def week_counts(since: str, until: str) -> dict[str, int]:
             with engine.connect() as conn:
                 rows = conn.execute(text(f"""
-                    SELECT company, COUNT(*) FROM {_t('jobs')}
+                    SELECT company, COUNT(*) FROM {_jobs()} j
                     WHERE scraped_at >= :s AND scraped_at < :u
                     GROUP BY company
                 """), {"s": since, "u": until}).fetchall()
@@ -510,7 +516,7 @@ class HiringVelocityAgent(DeepAgent):
         # never 0 just because NLP hasn't classified every role yet.
         with engine.connect() as conn:
             rc_rows = conn.execute(text(f"""
-                SELECT COALESCE(role_category, 'other'), COUNT(*) FROM {_t('jobs')}
+                SELECT COALESCE(role_category, 'other'), COUNT(*) FROM {_jobs()} j
                 WHERE scraped_at >= :since
                 GROUP BY COALESCE(role_category, 'other')
             """), {"since": week}).fetchall()
@@ -521,7 +527,7 @@ class HiringVelocityAgent(DeepAgent):
             thirty_ago = str(date.fromisoformat(week) - timedelta(days=30))
             with engine.connect() as conn:
                 rc_rows = conn.execute(text(f"""
-                    SELECT COALESCE(role_category, 'other'), COUNT(*) FROM {_t('jobs')}
+                    SELECT COALESCE(role_category, 'other'), COUNT(*) FROM {_jobs()} j
                     WHERE scraped_at >= :since
                     GROUP BY COALESCE(role_category, 'other')
                 """), {"since": thirty_ago}).fetchall()
@@ -603,7 +609,7 @@ class GeographicDistributionAgent(DeepAgent):
         with engine.connect() as conn:
             rows = conn.execute(text(f"""
                 SELECT location, work_model, COUNT(*) as cnt
-                FROM {_t('jobs')}
+                FROM {_jobs()} j
                 WHERE scraped_at >= :since
                 GROUP BY location, work_model
             """), {"since": week}).fetchall()
@@ -696,7 +702,7 @@ class SkillCoOccurrenceAgent(DeepAgent):
 
         engine    = _engine()
         is_sqlite = engine.dialect.name == "sqlite"
-        jobs_t    = _t("jobs")
+        jobs_t    = _jobs()
         skills_t  = found_skills(_engine().dialect.name == "sqlite")
         cooc_t    = _t("skill_cooccurrence")
         week      = plan["week_start"]
@@ -833,7 +839,7 @@ class TechStackFingerprintAgent(DeepAgent):
         is_sqlite = engine.dialect.name == "sqlite"
         cooc_t    = _t("skill_cooccurrence")
         skills_t  = found_skills(_engine().dialect.name == "sqlite")
-        jobs_t    = _t("jobs")
+        jobs_t    = _jobs()
         week      = plan["week_start"]
 
         # Load skill frequencies for the week
@@ -997,12 +1003,12 @@ class MarketAnalystLeadAgent(DeepAgent):
                     if days_back is not None:
                         since = str(date.fromisoformat(week) - timedelta(days=days_back))
                         actual_job_count = _conn.execute(
-                            _text(f"SELECT COUNT(*) FROM {_t('jobs')} WHERE scraped_at >= :w"),
+                            _text(f"SELECT COUNT(*) FROM {_jobs()} j WHERE scraped_at >= :w"),
                             {"w": since},
                         ).scalar() or 0
                     else:
                         actual_job_count = _conn.execute(
-                            _text(f"SELECT COUNT(*) FROM {_t('jobs')}"),
+                            _text(f"SELECT COUNT(*) FROM {_jobs()} j"),
                         ).scalar() or 0
                 if actual_job_count > 0:
                     break
@@ -1050,7 +1056,7 @@ class MarketAnalystLeadAgent(DeepAgent):
                 for rc in role_skills:
                     sal_rows = _conn.execute(_text(f"""
                         SELECT (salary_min + COALESCE(salary_max, salary_min)) / 2.0 AS mid
-                        FROM {_t('jobs')}
+                        FROM {_jobs()} j
                         WHERE role_category = :rc
                           AND salary_min IS NOT NULL
                           AND salary_currency = 'GBP'

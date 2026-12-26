@@ -35,6 +35,7 @@ from marketforge.agents.market_analysis.lead_agent import (
     GeographicDistributionAgent,
     TechStackFingerprintAgent,
 )
+from marketforge.connectors.adverts import shown_jobs
 
 logger = structlog.get_logger(__name__)
 
@@ -131,11 +132,11 @@ async def compile_snapshot(state: MarketAnalysisState) -> dict:
             from datetime import timedelta
             engine_tmp  = get_sync_engine()
             is_sq_tmp   = engine_tmp.dialect.name == "sqlite"
-            jobs_tbl    = "jobs" if is_sq_tmp else "market.jobs"
+            jobs_tbl    = shown_jobs(is_sq_tmp)
             thirty_ago  = str(date.fromisoformat(week) - timedelta(days=30))
             with engine_tmp.connect() as conn_tmp:
                 job_count = conn_tmp.execute(text(
-                    f"SELECT COUNT(*) FROM {jobs_tbl} WHERE scraped_at >= :since"
+                    f"SELECT COUNT(*) FROM {jobs_tbl} j WHERE scraped_at >= :since"
                 ), {"since": thirty_ago}).scalar() or 0
         except Exception:
             pass

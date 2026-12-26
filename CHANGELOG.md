@@ -71,6 +71,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- Pages that are not one job advert (lists, profiles, articles) are no longer collected from the recruiter sites, Wellfound and the specialist boards. Those stored earlier are kept but not shown or counted: 168 of 334 on 2026-12-26. Totals fall by about 5%. (SPEC-004)
+- The collection run in production now leaves out jobs abroad. Until now only the unused second version of it did. Wellfound jobs take their place from the title instead of always "UK". (SPEC-004)
+- The job list shows pay only when every stated amount can be a year's pay (£15,000 to £500,000). Day rates such as £550 appeared as "£1k". (SPEC-004)
 - Paper titles no longer show raw LaTeX. (SPEC-008)
 - The board finder goes to the list of vacancies first, reads translated pages last, and prefers a page whose address is about careers to one that only names staff. (SPEC-003)
 - AI scraper: a label such as "Location:" is no longer stored as part of the place, calls for interest without a vacancy are left out, and a page without jobs is reported as such. (SPEC-003)

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Release 1 built. The others need their own go-ahead |
+| Status | Releases 1 and 2 (T6) done. The others need their own go-ahead |
 | Spec | [SPEC-004](../specs/SPEC-004-trustworthy-postings.md) (approved 2026-12-25) |
 
 ## Facts that shape this plan
@@ -21,7 +21,7 @@
 - [x] **T5. Backfill command** (FR-18), with a dry run and undo. Tests: AC-20. In its own pull request.
 
 ### Release 2: backfill (rollout step 2)
-- [ ] **T6.** Back up the database, then run the dry run. The owner reads the report, then it is applied.
+- [x] **T6.** Back up the database, then run the dry run. The owner reads the report, then it is applied. Done on 2026-12-26 as `backfill-20261226T132753930095Z`: 3,453 jobs read, 3,302 filled in. A second dry run found nothing left.
 - [ ] **T7.** Read one real Adzuna and one real Reed reply, and settle the unconfirmed points above.
 - [ ] **T8.** Mark clear duplicates with `merged_into` (the backfill's step 4), after T9.
 

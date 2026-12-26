@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 
 import structlog
 
+from marketforge.connectors.adverts import shown_jobs
 from marketforge.cv.parser import ParsedCV
 from marketforge.memory.skill_rows import found_skills
 
@@ -211,7 +212,7 @@ def _score_keywords(
         engine    = get_sync_engine()
         is_sqlite = engine.dialect.name == "sqlite"
         role_cat  = _normalise_role(target_role)
-        jobs_t    = "jobs"      if is_sqlite else "market.jobs"
+        jobs_t    = shown_jobs(is_sqlite)
         skills_t  = found_skills(is_sqlite)
         snap_t    = "weekly_snapshots" if is_sqlite else "market.weekly_snapshots"
 

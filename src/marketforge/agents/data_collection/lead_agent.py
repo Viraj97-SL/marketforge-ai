@@ -20,6 +20,7 @@ from typing import Any
 import structlog
 
 from marketforge.agents.base import DeepAgent
+from marketforge.agents.data_collection.gate import uk_adverts
 from marketforge.agents.data_collection.persistence import save_collection
 from marketforge.agents.data_collection.source_health import (
     classify,
@@ -42,7 +43,6 @@ from marketforge.agents.data_collection.ai_scraper_agent import AIScraperAgent
 from marketforge.agents.data_collection.funding_news_agent import FundingNewsDeepDiscoveryAgent
 from marketforge.agents.data_collection.recruiter_agent import RecruiterBoardsDeepAgent
 from marketforge.agents.data_collection.specialist_boards_agent import SpecialistBoardsDeepAgent
-from marketforge.connectors.places import is_outside_uk
 from marketforge.memory.postgres import AgentStateStore, JobStore, PipelineRunStore, init_database
 from marketforge.models.job import RawJob
 from marketforge.utils.cost_tracker import CostTracker, use_cost_tracker
@@ -146,8 +146,8 @@ class DataCollectionLeadAgent(DeepAgent):
                         record_crash(exc)
                         logger.error("lead.sub_agent_failed", agent=name, error=str(exc))
                         result = {"jobs": [], "error": type(exc).__name__}
-                outcome = classify(len(result.get("jobs", [])), fetches)
-                return name, {**result, "outcome": outcome}
+                jobs = uk_adverts(result.get("jobs", []))
+                return name, {**result, "jobs": jobs, "outcome": classify(len(jobs), fetches)}
 
         t0 = time.monotonic()
         sub_results = await asyncio.gather(*[run_sub(n) for n in active])
@@ -159,17 +159,11 @@ class DataCollectionLeadAgent(DeepAgent):
         source_errors: dict[str, str] = {}
 
         for name, result in sub_results:
-            jobs = result.get("jobs", [])
+            jobs = result["jobs"]
             source_counts[name] = len(jobs)
             if "error" in result:
                 source_errors[name] = result["error"]
             all_raw.extend(jobs)
-
-        # Reed and other UK boards also carry jobs abroad. Dropped before anything
-        # is refreshed, so ones stored earlier leave the current figures too.
-        found = len(all_raw)
-        all_raw = [j for j in all_raw if not is_outside_uk(j.location)]
-        logger.info(f"{self.agent_id}.outside_uk.rejected", count=found - len(all_raw))
 
         logger.info(
             f"{self.agent_id}.fan_out.done",

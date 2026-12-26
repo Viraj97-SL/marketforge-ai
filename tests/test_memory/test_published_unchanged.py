@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 from sqlalchemy import Engine, text
 
 from marketforge.agents.market_analysis import lead_agent as analysis
 from marketforge.memory import backfill
+from marketforge.nlp.pay import MAX_PAY, MIN_PAY
 from tests.test_memory import published_scenario as scenario
 
 Db = tuple[Engine, str]
@@ -26,8 +28,26 @@ def week(db: Db, monkeypatch: pytest.MonkeyPatch) -> Db:
     return db
 
 
+def _published_before() -> dict[str, Any]:
+    """
+    The recording, with the one change that the owner approved on 2026-12-26:
+    the job list no longer shows pay that cannot be yearly, such as a day rate.
+    """
+    before: dict[str, Any] = json.loads(scenario.GOLDEN.read_text(encoding="utf-8"))
+    _, body = before["replies"]["jobs?page_size=100"]
+    hidden = 0
+    for job in body["jobs"]:
+        stated = [job[end] for end in ("salary_min", "salary_max") if job[end] is not None]
+        if any(not MIN_PAY <= amount <= MAX_PAY for amount in stated):
+            job["salary_min"] = job["salary_max"] = None
+            hidden += 1
+    assert hidden > 0
+    body["jobs"].sort(key=json.dumps)  # in the order that the scenario compares
+    return before
+
+
 def test_everything_published_is_the_same_as_before(week: Db) -> None:
-    before = json.loads(scenario.GOLDEN.read_text(encoding="utf-8"))
+    before = _published_before()
     scenario.analyse()
     assert scenario.published(*week) == before
 
@@ -43,7 +63,7 @@ def test_the_backfill_and_its_undo_publish_the_same_too(week: Db) -> None:
                 " salary_basis = NULL"
             )
         )
-    before = json.loads(scenario.GOLDEN.read_text())
+    before = _published_before()
     assert backfill.run(engine, "b").changes["jobs: filled in"] == len(before["jobs"])
     scenario.analyse()
     assert scenario.published(*week) == before

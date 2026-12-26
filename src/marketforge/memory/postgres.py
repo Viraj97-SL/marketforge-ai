@@ -787,6 +787,9 @@ class JobStore:
                     scraped_at = EXCLUDED.scraped_at,
                     run_id     = EXCLUDED.run_id,
                     dedup_hash = EXCLUDED.dedup_hash,
+                    -- "UK" means that no place was known. Any other place is kept.
+                    location   = CASE WHEN {self._jobs_t}.location = 'UK'
+                                 THEN EXCLUDED.location ELSE {self._jobs_t}.location END,
                     found_by   = COALESCE({self._jobs_t}.found_by, EXCLUDED.found_by)
             """), {
                 "job_id":               j.job_id,
