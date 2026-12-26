@@ -4,13 +4,13 @@
 
 [![CI](https://github.com/viraj97-sl/marketforge-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/viraj97-sl/marketforge-ai/actions)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
-![LangGraph](https://img.shields.io/badge/LangGraph-0.2.x-green)
-![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-blue)
-![Redis](https://img.shields.io/badge/Redis-7.x-red)
+![LangGraph](https://img.shields.io/badge/LangGraph-1.3-green)
+![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-blue)
+![Redis](https://img.shields.io/badge/Redis-cache-red)
 ![Gemini 3](https://img.shields.io/badge/Gemini-3.x-orange)
 ![LangSmith](https://img.shields.io/badge/LangSmith-traced-purple)
 
-> Live at **[marketforge.digital](https://marketforge.digital)**
+> Live at **[www.marketforge.digital](https://www.marketforge.digital)**
 
 ---
 
@@ -18,24 +18,39 @@
 
 MarketForge AI is a production-grade AI system that continuously monitors the **UK AI/ML job market** — scraping, extracting, analysing, and surfacing intelligence that job-seekers, hiring managers, and researchers actually use.
 
-It is **not** a job board or a CV-matching app. It is a market intelligence engine: automated data collection from 15+ UK job sources, 3-gate NLP skill extraction, statistical market analysis across 9 parallel LangGraph agents, and a natural-language career advisor — all running on a sub-$5/month infrastructure budget.
+It is **not** a job board or a CV-matching app. It is a market intelligence engine: automated data collection from job sites and 117 company job boards, 3-gate NLP skill extraction, statistical market analysis with parallel LangGraph agents, and a natural-language career advisor — all running on a sub-$5/month infrastructure budget.
 
 ### Core Capabilities
 
 | Feature | Detail |
 |---|---|
-| **Job ingestion** | Scrapes Adzuna, Reed, Wellfound, specialist boards — ~200–800 roles/run with MinHash LSH dedup |
-| **3-gate NLP extraction** | flashtext taxonomy → spaCy NER → Gemini Flash fallback — extracts 109 canonical skills + 259 aliases |
+| **Job ingestion** | Adzuna, Reed, Wellfound, recruiter and specialist sites, and 117 company boards on Ashby, Greenhouse, Lever, SmartRecruiters, Teamtailor, Workable and Recruitee, with MinHash LSH dedup |
+| **3-gate NLP extraction** | flashtext taxonomy → spaCy NER → Gemini Flash fallback — 201 canonical skills + 384 aliases |
 | **Market snapshots** | Weekly skill demand rankings, salary p25/p50/p75, sponsorship rates, city distribution |
 | **Career gap advisor** | Skills input → SBERT semantic similarity vs live job embeddings → Gemini 3.8 Flash narrative + 90-day action plan |
 | **CV analyser** | Upload PDF/DOCX → deterministic 5-dimension ATS score (A+→D) + ML-ranked skill gap plan — zero data retained, GDPR-compliant |
-| **Research signals** | arXiv + tech blog monitoring → predicts emerging skills 4–8 weeks before they peak in job postings |
-| **Weekly report** | Auto-generated LinkedIn-quality market briefing dispatched via email every Monday |
-| **Full observability** | Every LangGraph node traced in LangSmith Studio with per-node input/output |
+| **Research page** | Recent arXiv papers on topics that UK adverts name, with a one-sentence AI summary. No forecasts |
+| **Market data in Claude** | MCP server at `/mcp` with seven read-only tools, and a [plugin](https://github.com/Viraj97-SL/marketforge-claude) |
+| **Monitoring** | Telegram messages for runs, failures and silent problems. No email |
+| **LLM evaluation** | Labelled cases, 95% intervals and floors in CI ([report](docs/evals/REPORT.md)) |
+| **Tracing** | Pipeline runs can be traced in LangSmith. Always off in the API |
 
 ---
 
 ## Recent Updates
+
+### 2026-12-26 — Maintenance release
+
+Reliable collection, tighter security, monitoring, measured LLM quality, and market data inside Claude. Every change is in the [changelog](CHANGELOG.md).
+
+- **Job finding**: 117 company boards on seven job systems, each checked live. A board finder looks for new ones. Every source reports what happened, and a blocked site is no longer mistaken for an empty one.
+- **Trustworthy postings**: only single UK adverts are collected and shown. Pay appears only when it can be a year's pay. Each job records its sources, the weeks it was seen and the basis of its pay.
+- **Honest figures**: no guessed skills and no made-up fallbacks. Rising and declining skills stay empty until two weeks can be compared fairly, which is from 18 January 2027.
+- **Security**: a declared limit for every API route, a daily AI budget, limits on CV files, a non-root image from a hashed lockfile, and CI checks for secrets and known vulnerabilities.
+- **Monitoring**: Telegram messages for each run, for failures and for silent problems, plus a check from outside Railway.
+- **LLM evaluation**: labelled cases with 95% intervals, prompt-injection tests and a weekly live run. See the [report](docs/evals/REPORT.md).
+- **Claude**: an MCP server with seven read-only tools, a [public plugin](https://github.com/Viraj97-SL/marketforge-claude), and a page of recent research papers.
+- **Models**: Gemini 3.5 Flash-Lite for fast work and Gemini 3.8 Flash for deep work.
 
 ### 2026-09-03 — Data integrity: relevance gate, salary validation, deeper extraction
 
@@ -57,15 +72,16 @@ It is **not** a job board or a CV-matching app. It is a market intelligence engi
 
 ---
 
-## Three-Repo Architecture
+## Repositories
 
 | Repo | Role | Deployed on |
 |---|---|---|
 | **`marketforge-ai`** ← you are here | Core package: all 9 agents, LangGraph graphs, ML/NLP pipelines, CV analyser | Installed as git package into backend |
 | [`marketforge-backend`](https://github.com/Viraj97-SL/marketforge-backend) | FastAPI REST API + APScheduler pipeline worker | Railway |
-| `marketforge-frontend` | Next.js 14 dashboard | Vercel |
+| [`marketforge-frontend`](https://github.com/Viraj97-SL/marketforge-frontend) | Next.js 16 dashboard | Vercel |
+| [`marketforge-claude`](https://github.com/Viraj97-SL/marketforge-claude) | Claude plugin: the connector and two skills | Installed from GitHub |
 
-All agent intelligence lives here. The backend and frontend consume this package — no agent code is duplicated across repos.
+All agent intelligence lives here. The backend and frontend consume this package — no agent code is duplicated across repos. Production runs the commit pinned in the backend's `requirements.txt`.
 
 ---
 
@@ -75,16 +91,20 @@ All agent intelligence lives here. The backend and frontend consume this package
 ┌─────────────────────────────────────────────────────────────────────┐
 │  INGESTION  (Tue + Thu 07:00 UTC)                                   │
 │                                                                     │
-│  Adzuna · Reed · Wellfound · ATS Direct · specialist boards         │
-│       ↓  ~525 raw jobs per run                                      │
+│  Adzuna · Reed · Wellfound · 117 company boards · recruiter and     │
+│  specialist sites                                                   │
+│       ↓                                                             │
+│  gate.py: single adverts for UK jobs only                           │
+│       ↓                                                             │
 │  DeduplicationCoordinatorAgent                                      │
 │    ├── exact hash dedup  (SHA-256[:16] of title+company+location)   │
 │    ├── MinHash LSH       (near-duplicate detection)                 │
 │    └── SBERT cross-run similarity                                   │
-│       ↓  ~9 genuinely new jobs pass filter                          │
-│  DataCollectionLeadAgent                                            │
-│    ├── touch_scraped_at(ALL 525 raw job_ids) ← refreshes timestamps │
-│    └── upsert_job() for new jobs  (ON CONFLICT DO UPDATE scraped_at)│
+│       ↓                                                             │
+│  persistence.py                                                     │
+│    ├── jobs seen again: refresh scraped_at                          │
+│    ├── new jobs: upsert, then mark as seen                          │
+│    └── record the source, the week and the pay basis                │
 │       ↓                                                             │
 │  market.jobs  (PostgreSQL)                                          │
 └─────────────────────────────────────────────────────────────────────┘
@@ -95,7 +115,7 @@ All agent intelligence lives here. The backend and frontend consume this package
 │  Gate 1 — flashtext taxonomy    ~85–90%  zero cost, O(n) Aho-Corasick│
 │  Gate 2 — spaCy NER             ~8–12%  fast, catches novel entities │
 │  Gate 3 — Gemini Flash fallback ~2–5%   ~$0.002/job, highest recall │
-│  Fallback — role-implied skills  confidence=0.6, method=role_inference│
+│  Only skills that the advert names are stored                       │
 │       ↓                                                             │
 │  market.job_skills  (PostgreSQL)                                    │
 └─────────────────────────────────────────────────────────────────────┘
@@ -152,11 +172,11 @@ All agent methods are `async`. Graphs use `MemorySaver` (pipeline runs are state
 
 | # | Department | Lead Agent | Graph Pattern | Key Responsibility |
 |---|---|---|---|---|
-| 1 | Data Collection | `DataCollectionLeadAgent` | `Send` API — 8 scrapers in parallel | Ingest 15+ UK job sources, dedup, upsert |
+| 1 | Data Collection | `DataCollectionLeadAgent` | `Send` API — 8 scrapers in parallel | Ingest job sites and company boards, dedup, upsert |
 | 2 | ML Engineering | `MLEngineerLeadAgent` | Conditional drift → retrain or evaluate | PSI drift gate, model registry, feature engineering |
 | 3 | Market Analysis | `MarketAnalystLeadAgent` | 7 analyst nodes in parallel → fan-in | Skill demand index, salary benchmarks, sponsorship rates |
 | 4 | Research Intelligence | `ResearchLeadAgent` | `arxiv_monitor` + `emerging_signal` → merge | arXiv monitoring, emerging-skill signal detection |
-| 5 | Content Studio | `ContentLeadAgent` | Linear: load → generate → write → self_review | Weekly LinkedIn-quality market briefing |
+| 5 | Content Studio | `ContentLeadAgent` | Linear: load → generate → write → self_review | Market briefing (not scheduled in production) |
 | 6 | User Insights | `UserInsightsLeadAgent` | Security gate → parse → gaps → sector_fit → narrative | Personalised career gap analysis |
 | 7 | QA & Testing | `QALeadAgent` | 3 parallel health checks → merge → conditional report | Data integrity, LLM output validation, model drift |
 | 8 | Security | `SecurityLeadAgent` | Linear, no checkpointer | Input sanitisation, PII scrubbing, prompt-injection defence |
@@ -211,19 +231,20 @@ Upload (PDF / DOCX ≤ 5 MB)
 
 | Layer | Technology | Version |
 |---|---|---|
-| Agent orchestration | **LangGraph** | 0.2.x |
+| Agent orchestration | **LangGraph** | 1.3 |
 | Graph state | `MemorySaver` | — |
 | LLM — deep analysis | **Gemini 3.8 Flash** | — |
 | LLM — fast extraction | **Gemini 3.5 Flash-Lite** | — |
-| Embeddings | **sentence-transformers MiniLM-L6-v2** | 3.x |
+| Embeddings | **sentence-transformers MiniLM-L6-v2** | 6.x |
 | Keyword NLP | **flashtext** | 2.7 |
 | NER NLP | **spaCy + en_core_web_sm** | 3.8.x |
 | Near-dedup | **MinHash LSH** | — |
 | LLM observability | **LangSmith** | — |
-| ML tracking | **MLflow** | 2.x |
-| Database | **PostgreSQL** (Railway) | 16 |
-| Cache | **Redis** (Railway) | 7.x |
-| REST API | **FastAPI + uvicorn** | 0.111 |
+| ML tracking | **MLflow** | 3.x |
+| Database | **PostgreSQL** (Railway) | 18 |
+| Cache | **Redis** (Railway) | — |
+| REST API | **FastAPI + uvicorn** | 0.168 |
+| Tools for Claude | **MCP Python SDK** | 2.4 |
 | Scheduling | **APScheduler** | 3.x |
 | Metrics | **Prometheus client** | 2.52 |
 | Logging | **structlog** (JSON) | — |
@@ -266,6 +287,11 @@ marketforge-ai/
 │   │   ├── ats_scorer.py            # 5-dimension deterministic ATS scoring
 │   │   ├── gdpr.py                  # PII scrub, consent gate, anonymous token
 │   │   └── gap_analyser.py          # demand × salary × recency ML ranking
+│   ├── connectors/                  # Company boards, page fetcher, places, advert rules
+│   ├── llm/                         # Gemini factory, daily budget and deadline
+│   ├── market_mcp/                  # Market tools for Claude (SPEC-008)
+│   ├── research/                    # Papers on topics that adverts name (SPEC-008)
+│   ├── web/                         # API limits, access rules and error replies (SPEC-005)
 │   ├── memory/
 │   │   ├── postgres.py              # Async + sync engines, stores, checkpointer
 │   │   └── redis_cache.py           # DashboardCache with TTL + invalidation
@@ -281,14 +307,15 @@ marketforge-ai/
 │       └── logger.py                # structlog JSON setup
 ├── api/
 │   └── main.py                      # FastAPI app (kept in sync with backend repo)
-├── worker.py                        # APScheduler worker (kept in sync with backend repo)
+├── worker.py                        # Worker for local use; the backend repo has its own version
 ├── tests/
 │   ├── test_graphs/
 │   │   └── test_smoke.py            # 15 smoke tests — zero DB/LLM I/O
-│   ├── test_cv/
-│   └── test_core.py
+│   └── …                            # one folder per part of the package
+├── evals/                           # LLM evaluation: cases, scoring and report (SPEC-007)
+├── docs/                            # Specs, plans, decisions, lessons and the evaluation report
 ├── scripts/
-│   ├── bootstrap.py                 # DB schema init + 109-skill taxonomy seed
+│   ├── bootstrap.py                 # DB schema init + skill taxonomy seed
 │   └── run_pipeline.py              # Manual one-shot pipeline runner
 ├── airflow/dags/                    # Reference DAGs (local dev only)
 ├── dashboard/app.py                 # Streamlit dashboard (local dev)
@@ -378,14 +405,16 @@ streamlit run dashboard/app.py               # http://localhost:8501
 | Job | Schedule (UTC) | What runs |
 |---|---|---|
 | `ingest` | Tue + Thu 07:00 | scrape → dedup → NLP → market analysis → cache invalidation |
-| `analysis` | Mon 07:00 | market analysis only — weekly snapshot + email report |
+| `analysis` | Mon 07:00 | market analysis only — weekly snapshot |
 | `retrain` | Sun 02:00 | PSI drift check → retrain ML models if drift exceeds threshold |
+| `external_stats` | 1st of the month 03:00 | ONS, Home Office and DfE figures |
+| `research` | Sun 04:00 | recent arXiv papers on topics that adverts name |
 | `cache` | every 6h | Redis cache refresh |
 
 Manual trigger: `python worker.py --run-now ingest`
 
-In production Railway starts the worker only for `ingest`. The other jobs run only if the worker
-calls `run_due_jobs()` after it (see Monitoring).
+In production Railway starts the worker only for `ingest`. The other jobs, except `cache`, run after it
+when they are overdue.
 
 ---
 
@@ -422,6 +451,8 @@ after 60 days without activity in the repository; turn it on again under Actions
 | `GET` | `/api/v1/market/salary` | Salary p25/p50/p75 benchmarks |
 | `GET` | `/api/v1/market/trending` | Rising / declining skills week-on-week |
 | `GET` | `/api/v1/jobs` | Browse indexed roles with filters |
+| `GET` | `/api/v1/market/cities` | Cities with the most adverts |
+| `GET` | `/api/v1/market/research` | Recent papers on topics that UK adverts name |
 | `GET` | `/api/v1/market/snapshot-history` | Weekly snapshot history (job count + salary) for time-series charts |
 | `GET` | `/api/v1/market/external/vacancy-trend` | Real ONS vacancy trend (external, government-sourced) |
 | `GET` | `/api/v1/market/external/sponsor-verification` | Home Office sponsor register cross-check |
@@ -432,7 +463,7 @@ after 60 days without activity in the repository; turn it on again under Actions
 | `GET` | `/api/v1/market/entry-level/company-mix` | Company-type mix hiring entry-level AI/ML roles |
 | `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (5 req/min, 20/day) |
 | `POST` | `/api/v1/career/cv-analyse` | ATS score + GDPR-compliant gap plan (3 req/hour) |
-| `GET` | `/api/v1/pipeline/runs` | Pipeline execution history |
+| `POST` | `/mcp` | Market tools for Claude (MCP). `MCP_ENABLED=false` switches them off |
 | `GET` | `/metrics` | Prometheus metrics. 404 unless `METRICS_TOKEN` is set and sent as a bearer token |
 
 Every error reply has the same fields:
@@ -465,13 +496,17 @@ The website renders on its server, so many visitors can share one client address
 
 ---
 
-## Smoke Tests
+## Tests
 
 ```bash
-pytest tests/test_graphs/test_smoke.py -v
+pytest                                       # everything: 2,695 passed on 2026-12-26
+pytest tests/test_graphs/test_smoke.py -v    # quick smoke tests
+python -m evals --help                       # LLM evaluation
 ```
 
-15 tests, zero DB or LLM I/O:
+CI also checks lint, types on a list of modules, secrets and known vulnerabilities.
+
+The smoke tests use no database or LLM:
 - All 10 graphs compile and import cleanly
 - Security graph detects prompt injection attempts
 - PII scrubbing removes email, UK postcode, NI number
@@ -482,6 +517,9 @@ pytest tests/test_graphs/test_smoke.py -v
 ---
 
 ## Cost Model
+
+Hard limits: $2 of model calls per pipeline run and $1 a day for the API (`API_LLM_DAILY_BUDGET_USD`).
+The figures below are estimates. Google doubles the price of Gemini 3.8 Flash on 1 January 2027.
 
 | Item | Cost |
 |---|---|

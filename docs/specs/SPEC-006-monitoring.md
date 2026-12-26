@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, waiting for the owner's review |
+| Status | Live since 2026-12-26, at the owner's request of 2026-12-25 |
 | Owner | Viraj |
 | Created / Updated | 2026-12-25 |
 | Related | [SPEC-001](SPEC-001-repair-collection-and-models.md) (source outcomes), [PLAN-002](../plans/PLAN-002.md) (release checks) |

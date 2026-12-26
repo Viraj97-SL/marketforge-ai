@@ -42,7 +42,7 @@
 - [x] **T10. Adzuna switch and label** (FR-12), plus the trend-chart note. Tests: AC-12.
 
 ### Finish
-- [ ] **T11. Review and release.** Code and security review, full tests, changelog, `LEARNINGS.md`, and a correction to `CLAUDE.md` about the copied files. Then release A, check it, and release B.
+- [x] **T11. Review and release.** Code and security review, full tests, changelog, `LEARNINGS.md`, and a correction to `CLAUDE.md` about the copied files. Then release A, check it, and release B.
 
 ## Test plan
 

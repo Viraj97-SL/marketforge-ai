@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft, waiting for the owner's approval |
+| Status | Live since 2026-12-26, at the owner's request of 2026-12-25. The owner has not reviewed the labels yet |
 | Owner | Viraj |
 | Created / Updated | 2026-12-25 |
 | Related | [SPEC-001](SPEC-001-repair-collection-and-models.md) (first model check), [data card](../../evals/data/README.md), [report](../evals/REPORT.md) |
