@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Proposed, waiting for the owner's approval |
+| Status | Approved by the owner on 2026-12-26, all three parts |
 | Date | 2026-12-25 |
 | Asked for | "MCP server", "And claude skills, connecter as well", cool new features |
 
@@ -78,10 +78,10 @@ Sign-in, user accounts, writing data through MCP, saved searches and alerts, and
 | Many users share Claude's addresses, so a limit per address blocks real users | A higher shared limit for `/mcp`, checked against real use |
 | arXiv is unavailable | The page keeps the last papers and shows their date |
 
-## 7. Order and decisions for the owner
+## 7. Order and decisions
 
 Order: A, then B, then C. Each part is released on its own.
 
-1. Approve or change this list.
-2. The public repository `marketforge-claude` is created under the owner's GitHub account. Is that name fine?
-3. Is part C wanted, or only A and B?
+1. The owner approved this list.
+2. The public repository `marketforge-claude` is created under the owner's GitHub account.
+3. Part C is included.
