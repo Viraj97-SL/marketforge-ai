@@ -132,6 +132,7 @@ def test_last_success_ignores_failed_runs_and_knows_the_old_name(db: Database) -
         "analysis": None,
         "retrain": None,
         "external_stats": None,
+        "research": None,
     }
 
 

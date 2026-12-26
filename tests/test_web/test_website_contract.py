@@ -70,6 +70,7 @@ GET_PATHS = [
     "/api/v1/market/cities",
     "/api/v1/market/company-mix",
     "/api/v1/market/sponsorship-by-sector",
+    "/api/v1/market/research",
     "/api/v1/market/external/vacancy-trend",
     "/api/v1/market/external/sponsor-verification",
     "/api/v1/market/external/salary-benchmark",

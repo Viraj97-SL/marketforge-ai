@@ -110,7 +110,7 @@ class ResearchState(TypedDict, total=False):
     summary_cards:        list[dict]        # arXivMonitorAgent (LLM cards)
     emerging_signals:     list[dict]        # EmergingTechSignalAgent
     confirmed_adoptions:  list[dict]        # EmergingTechSignalAgent
-    mean_adoption_lag_days: float
+    mean_adoption_lag_days: float | None  # None until a lag was measured
 
     research_quality:     str
     adaptive_params:      dict[str, Any]

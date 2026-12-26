@@ -290,11 +290,13 @@ class EmergingTechSignalAgent(DeepAgent):
                 keywords = [w for w in name.lower().split() if len(w) > 4]
                 if not keywords:
                     continue
-                like_clause = " OR ".join(f"LOWER(skill) LIKE '%{kw}%'" for kw in keywords[:3])
+                # The words come from paper titles, so they are values, never SQL
+                words = {f"w{i}": f"%{kw}%" for i, kw in enumerate(keywords[:3])}
+                like_clause = " OR ".join(f"LOWER(skill) LIKE :{name}" for name in words)
                 found = conn.execute(text(f"""
                     SELECT MIN(extracted_at) FROM {sk_t} s
                     WHERE {like_clause}
-                """)).scalar()
+                """), words).scalar()
                 if found:
                     first_seen_date = date.fromisoformat(str(first_seen)[:10]) if first_seen else date.today()
                     first_jd_date   = date.fromisoformat(str(found)[:10])
@@ -313,17 +315,16 @@ class EmergingTechSignalAgent(DeepAgent):
         # Compute mean lag for forecasting
         with engine.connect() as conn:
             lag_row = conn.execute(text(f"""
-                SELECT AVG(adoption_lag_days), STDDEV(adoption_lag_days)
+                SELECT AVG(adoption_lag_days)
                 FROM {rs_t}
                 WHERE adoption_lag_days IS NOT NULL AND adoption_lag_days > 0
             """)).fetchone()
 
-        mean_lag = lag_row[0] or 42  # default 6 weeks
-        std_lag  = lag_row[1] or 14
+        mean_lag = lag_row[0]
 
-        # Generate predictions for unconfirmed techniques
+        # No measured lag means no predictions: a default would be an invented figure
         predictions = []
-        for name, first_seen, score, count in candidates:
+        for name, _first_seen, score, _count in candidates if mean_lag else []:
             predicted_weeks = max(1, round((mean_lag * (1 - score * 0.3)) / 7))
             predictions.append({
                 "technique":       name[:100],
@@ -334,7 +335,7 @@ class EmergingTechSignalAgent(DeepAgent):
         return {
             "confirmed_adoptions": updates,
             "predictions":         predictions[:10],
-            "mean_lag_days":       round(mean_lag, 1),
+            "mean_lag_days":       round(mean_lag, 1) if mean_lag else None,
         }
 
     async def reflect(
@@ -350,7 +351,7 @@ class EmergingTechSignalAgent(DeepAgent):
         return {
             "emerging_signals":    result.get("predictions", []),
             "confirmed_adoptions": result.get("confirmed_adoptions", []),
-            "mean_adoption_lag_days": result.get("mean_lag_days", 42),
+            "mean_adoption_lag_days": result.get("mean_lag_days"),
         }
 
 

@@ -44,7 +44,12 @@ class TestLate:
 
     def test_never_ran(self) -> None:
         found = checks.check_late({"ingest": NOW}, NOW)
-        assert keys(found) == ["late:analysis", "late:retrain", "late:external_stats"]
+        assert keys(found) == [
+            "late:analysis",
+            "late:retrain",
+            "late:external_stats",
+            "late:research",
+        ]
         assert "no successful run on record" in found[0].message
         assert "--run-now analysis" in found[0].message
 

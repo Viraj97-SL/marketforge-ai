@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `/api/v1/market/research`: recent arXiv papers on topics that UK adverts name, with the number of adverts and a one-sentence AI summary. The worker's new weekly `research` job collects them, at most one request every three seconds and $0.05 per run. No forecasts and no scores. (SPEC-008)
 - Market tools for Claude: an MCP server at `/mcp` with seven read-only tools. They use the website's own functions, give the sample size and period, and say so when there is too little data. `MCP_ENABLED=false` switches them off. New dependency: `mcp` 2.4. (SPEC-008)
 - Evaluation of the skill gates, job-title rules, career prompt and prompt injection in `evals/`, with invented labelled cases and 95% intervals. CI fails when the free gates drop below a floor. A separate workflow runs the Gemini part. (SPEC-007)
 - Every API route has a declared rate limit and access rule in `marketforge.web.policy`, and a test fails for a route without one. Limits are settings (`API_RATE_*`). New limits: jobs 60 a minute, health 60 a minute, metrics 10 a minute, career analysis 20 a day. (SPEC-005)
@@ -67,6 +68,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI runs the connector tests, and the persistence tests on PostgreSQL. (SPEC-001)
 
 ### Fixed
+- The unused emerging-technology agent put words from paper titles into SQL, and fell back to an invented six-week delay. Words are now passed as values, and without a measured delay it predicts nothing. (SPEC-008)
 - Hiring growth by role compared weeks with different job sources and showed figures such as +8,550%. It now uses the same two comparable weeks as the skill trends, and roles are neutral until then. (SPEC-007)
 - Skills guessed from the job's role are no longer stored or counted. Adverts with a very short text used to get a fixed list, such as NumPy and Matplotlib for every data scientist. Stored guesses stay in the table and are left out of every figure. (SPEC-007)
 - Almost every skill was listed as rising, because refreshed adverts left the week before nearly empty. (SPEC-007)
