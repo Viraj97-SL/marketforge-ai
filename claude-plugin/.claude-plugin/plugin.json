@@ -1,0 +1,8 @@
+{
+  "name": "marketforge",
+  "description": "Real figures about UK AI and machine learning jobs: demand, pay, places and current adverts.",
+  "version": "0.1.1",
+  "author": { "name": "Viraj Bulugahapitiya" },
+  "homepage": "https://www.marketforge.digital",
+  "repository": "https://github.com/Viraj97-SL/marketforge-ai"
+}

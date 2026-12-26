@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Releases 1 and 2 (T6) done. The others need their own go-ahead |
+| Status | Closed on 2026-12-26. Merging, closing and the open list are built. The rest is dropped, see below |
 | Spec | [SPEC-004](../specs/SPEC-004-trustworthy-postings.md) (approved 2026-12-25) |
 
 ## Facts that shape this plan
@@ -22,18 +22,27 @@
 
 ### Release 2: backfill (rollout step 2)
 - [x] **T6.** Back up the database, then run the dry run. The owner reads the report, then it is applied. Done on 2026-12-26 as `backfill-20261226T132753930095Z`: 3,453 jobs read, 3,302 filled in. A second dry run found nothing left.
-- [ ] **T7.** Read one real Adzuna and one real Reed reply, and settle the unconfirmed points above.
-- [ ] **T8.** Mark clear duplicates with `merged_into` (the backfill's step 4), after T9.
+- Dropped: **T7.** Read one real Adzuna and one real Reed reply, and settle the unconfirmed points above.
+- [x] **T8.** Mark clear duplicates with `merged_into`. Every collection run does this, so no backfill step is needed.
 
 ### Release 3: both methods side by side (rollout step 3)
-- [ ] **T9. Merge and split** (FR-8 to FR-10). Tests: AC-1, AC-9 to AC-11. The owner reviews 50 merged pairs.
-- [ ] **T10. Weekly figures by method 2** (FR-4, FR-5, FR-12, FR-19). `source_coverage`, withheld trends, no 30-day fallback. Tests: AC-3 to AC-5, AC-21.
-- [ ] **T11.** Compare for two complete weeks. The owner approves the differences.
+- [x] **T9. Merge** (FR-8, FR-10), in `memory/job_upkeep.py`. Tests: AC-9.
+- Dropped: **T10. Weekly figures by method 2** (FR-4, FR-5, FR-12, FR-19). `source_coverage`, withheld trends, no 30-day fallback. Tests: AC-3 to AC-5, AC-21.
+- Dropped: **T11.** Compare for two complete weeks. The owner approves the differences.
 
 ### Release 4: switch (rollout step 4)
-- [ ] **T12.** `POSTINGS_METHOD=2`, with the marker and the dated note.
-- [ ] **T13. API fields** (FR-14 to FR-16). First seen, status, pay basis, checklist and label. Tests: AC-16 to AC-18.
-- [ ] **T14. Closing and link checks** (FR-6, FR-7), last, from 50 a run. Reed's details API stays off until the owner confirms the terms. Tests: AC-2, AC-6 to AC-8.
+- Dropped: **T12.** `POSTINGS_METHOD=2`, with the marker and the dated note.
+- [x] **T13. API fields** (FR-16): `status` and `closed_on`, and the `status` filter.
+- [x] **T14. Closing** (FR-6), from company boards only, in `memory/closed_jobs.py`. Tests: AC-6, AC-7.
+
+### How it was built (2026-12-26)
+
+The owner asked to finish duplicates and closed jobs and then close this plan. Two rules became stricter after a look at the 3,198 public adverts. 23 groups had the same company, title and city on several sources, but some joined an agency's advert from April with one from December.
+
+- Copies merge only when both were seen in the last 7 days, each source has one of them, and their pay does not contradict. This leaves about a dozen of the 23 groups.
+- `open` means seen in the last 60 days and not known to be closed. 1,600 of the 3,198 adverts are older. They are `unconfirmed`, not `closed`, because nothing proves that they closed.
+
+Dropped, and not planned: the side-by-side method 2 with `POSTINGS_METHOD=2` (T10 to T12), splitting one title into cities (FR-9), link checks and Reed's details API (FR-7), the quality score and the "possibly stale" label (FR-14, FR-15), and T7. The owner's review of 50 pairs did not take place, as there are far fewer.
 
 ## How release 1 stores it
 

@@ -8,6 +8,7 @@ from typing import NamedTuple
 import structlog
 
 from marketforge.memory.job_records import record_sightings
+from marketforge.memory.job_upkeep import tidy_jobs
 from marketforge.memory.postgres import DedupStore, JobStore
 from marketforge.models.job import RawJob
 
@@ -29,7 +30,8 @@ def save_collection(
     Stored rows match on job_id or dedup_hash, because rows saved before IDs
     became stable have a different ID for the same posting. A job is marked as
     seen only once it is stored, so a failed write is tried again next run.
-    Last, what each source showed is recorded next to the jobs (SPEC-004).
+    Last, what each source showed is recorded next to the jobs, copies of one job
+    are merged and closed jobs that came back are opened again (SPEC-004).
     """
     jobs, dedup = JobStore(), DedupStore()
     refreshed = 0
@@ -55,4 +57,5 @@ def save_collection(
             logger.warning("collection.write_failed", job_id=job.job_id, error=str(exc))
     logger.info("collection.saved", refreshed=refreshed, saved=saved, failed=failed)
     record_sightings(raw_jobs)
+    tidy_jobs()
     return SaveResult(refreshed, saved, failed)

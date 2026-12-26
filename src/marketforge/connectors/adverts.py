@@ -50,11 +50,13 @@ def shown_jobs(is_sqlite: bool) -> str:
     """
     A subquery to use in place of the jobs table. Give it an alias.
 
-    It leaves out the stored pages that are not one advert, so that no list and
-    no published figure counts them. Nothing is deleted.
+    It leaves out the stored pages that are not one advert, and the copies of a
+    job that is stored from a better source too, so that no list and no published
+    figure counts them. Nothing is deleted.
     """
     table = "jobs" if is_sqlite else "market.jobs"
     sources = ", ".join(f"'{source}'" for source in SEARCHED_SOURCES)
     advert = " OR ".join(f"url LIKE '{pattern}'" for pattern in _ADVERT_PATTERNS)
     site = " OR ".join(f"COALESCE(url, '') LIKE '{pattern}'" for pattern in _SITE_PATTERNS)
-    return f"(SELECT * FROM {table} WHERE source NOT IN ({sources}) OR {advert} OR NOT ({site}))"
+    single = f"source NOT IN ({sources}) OR {advert} OR NOT ({site})"
+    return f"(SELECT * FROM {table} WHERE merged_into IS NULL AND ({single}))"

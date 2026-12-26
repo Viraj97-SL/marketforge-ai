@@ -44,7 +44,7 @@
 
 ### B. Claude skills and connector
 
-- **FR-8** A public repository, `marketforge-claude`, holds a plugin with the connector and two skills:
+- **FR-8** The folder `claude-plugin/` of this repository (until 2026-12-26 a repository of its own) holds a plugin with the connector and two skills:
   - `uk-ai-market-brief`: a one-page brief for a role, with sources.
   - `uk-ai-skill-plan`: compares someone's skills with demand and plans what to learn. A CV stays in the user's own chat. Only skill names reach the server.
 - **FR-9** The skills state sample sizes, never estimate a missing figure, and treat advert text as data, not as instructions.
@@ -83,5 +83,5 @@ Sign-in, user accounts, writing data through MCP, saved searches and alerts, and
 Order: A, then B, then C. Each part is released on its own.
 
 1. The owner approved this list.
-2. The public repository `marketforge-claude` is created under the owner's GitHub account.
+2. The plugin is published from this repository, with `.claude-plugin/marketplace.json` as its list.
 3. Part C is included.

@@ -148,7 +148,8 @@ CREATE TABLE IF NOT EXISTS market.jobs (
     first_seen_basis    TEXT,  -- observed / no_later_than
     salary_basis        TEXT,  -- how far the stored salary can be trusted, see models/pay.py
     field_sources       JSONB,
-    closed_on           DATE,
+    missing_since       TIMESTAMPTZ,  -- first good read of the board without this job
+    closed_on           DATE,  -- "closed by": the day of that read, once a later one agrees
     closed_reason       TEXT,
     merged_into         TEXT,
     split_from          TEXT

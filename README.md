@@ -30,7 +30,7 @@ It is **not** a job board or a CV-matching app. It is a market intelligence engi
 | **Career gap advisor** | Skills input → SBERT semantic similarity vs live job embeddings → Gemini 3.8 Flash narrative + 90-day action plan |
 | **CV analyser** | Upload PDF/DOCX → deterministic 5-dimension ATS score (A+→D) + ML-ranked skill gap plan — zero data retained, GDPR-compliant |
 | **Research page** | Recent arXiv papers on topics that UK adverts name, with a one-sentence AI summary. No forecasts |
-| **Market data in Claude** | MCP server at `/mcp` with seven read-only tools, and a [plugin](https://github.com/Viraj97-SL/marketforge-claude) |
+| **Market data in Claude** | MCP server at `/mcp` with seven read-only tools, and a [plugin](claude-plugin/README.md) |
 | **Monitoring** | Telegram messages for runs, failures and silent problems. No email |
 | **LLM evaluation** | Labelled cases, 95% intervals and floors in CI ([report](docs/evals/REPORT.md)) |
 | **Tracing** | Pipeline runs can be traced in LangSmith. Always off in the API |
@@ -49,7 +49,7 @@ Reliable collection, tighter security, monitoring, measured LLM quality, and mar
 - **Security**: a declared limit for every API route, a daily AI budget, limits on CV files, a non-root image from a hashed lockfile, and CI checks for secrets and known vulnerabilities.
 - **Monitoring**: Telegram messages for each run, for failures and for silent problems, plus a check from outside Railway.
 - **LLM evaluation**: labelled cases with 95% intervals, prompt-injection tests and a weekly live run. See the [report](docs/evals/REPORT.md).
-- **Claude**: an MCP server with seven read-only tools, a [public plugin](https://github.com/Viraj97-SL/marketforge-claude), and a page of recent research papers.
+- **Claude**: an MCP server with seven read-only tools, a [public plugin](claude-plugin/README.md), and a page of recent research papers.
 - **Models**: Gemini 3.5 Flash-Lite for fast work and Gemini 3.8 Flash for deep work.
 
 ### 2026-09-03 — Data integrity: relevance gate, salary validation, deeper extraction
@@ -79,7 +79,6 @@ Reliable collection, tighter security, monitoring, measured LLM quality, and mar
 | **`marketforge-ai`** ← you are here | Core package: all 9 agents, LangGraph graphs, ML/NLP pipelines, CV analyser | Installed as git package into backend |
 | [`marketforge-backend`](https://github.com/Viraj97-SL/marketforge-backend) | FastAPI REST API + APScheduler pipeline worker | Railway |
 | [`marketforge-frontend`](https://github.com/Viraj97-SL/marketforge-frontend) | Next.js 16 dashboard | Vercel |
-| [`marketforge-claude`](https://github.com/Viraj97-SL/marketforge-claude) | Claude plugin: the connector and two skills | Installed from GitHub |
 
 All agent intelligence lives here. The backend and frontend consume this package — no agent code is duplicated across repos. Production runs the commit pinned in the backend's `requirements.txt`.
 

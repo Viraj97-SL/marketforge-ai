@@ -217,6 +217,7 @@ class MarketTools:
             experience_level=level,
             visa_only=sponsorship_only,
             page_size=limit,
+            status="open",
         )
         return _reply(
             "jobs",

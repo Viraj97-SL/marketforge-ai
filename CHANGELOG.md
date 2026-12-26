@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- One job that several sources advertise is counted once. The copies need the same company, title and city, must be online in the same week, and must not state different pay. The best source stays: the employer's board, then Reed, then Adzuna. Copies are hidden, not deleted. **From the first run after this release, counts fall slightly.** (SPEC-004)
+- A job is marked closed when its Greenhouse, Lever or Ashby board no longer lists it in two good reads on different days. It opens again if any source shows it. (SPEC-004)
+- `/api/v1/jobs`: a `status` filter (`open`, `closed` or `all`, the default) and the fields `status` and `closed_on`. `open` means seen in the last 60 days and not known to be closed. (SPEC-004)
+- At most 4 market-tool requests for Claude are answered at once, over all callers, so that they cannot slow the website down. Setting: `API_MCP_MAX_ACTIVE`. (SPEC-008)
+
+### Changed
+- The Claude plugin moved from its own repository to `claude-plugin/`. Install it with `/plugin marketplace add Viraj97-SL/marketforge-ai`. (SPEC-008)
+- The job search for Claude lists open jobs only. (SPEC-004)
+
 ## 2026-12-26: maintenance release
 
 Live on 2026-12-26 with core commit `bf402e3`.
