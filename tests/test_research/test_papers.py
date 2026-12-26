@@ -171,3 +171,18 @@ async def test_summaries_stop_at_the_cost_cap(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(summary, "CAP_USD", 0.001)
     monkeypatch.setattr(summary, "make_llm", lambda *_a, **_k: _Model("{}"))
     assert await summary.summaries([Found(Paper("1", "P", TODAY, ()), ABSTRACT)]) == {}
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("$S^2$-POEM: Spiking Networks", "S²-POEM: Spiking Networks"),
+        (r"$\alpha$-RAG with $\mathcal{O}(n^{2})$ cost", "α-RAG with O(n²) cost"),
+        (r"$\text{L}_{0}$ Norms", "L0 Norms"),
+        ("Agents that earn $5 or $10 a day", "Agents that earn $5 or $10 a day"),
+        ("A plain\n  title", "A plain title"),
+        ("An odd $ sign", "An odd $ sign"),
+    ],
+)
+def test_latex_in_a_title_becomes_plain_text(title: str, shown: str) -> None:
+    assert arxiv.plain_title(title) == shown
