@@ -127,6 +127,13 @@ _FOUND: tuple[Board, ...] = (
     _found("teamtailor", "careers.satalia.com", "Satalia", False),
     _found("teamtailor", "nplan", "nPlan"),
     _found("teamtailor", "synthesized", "Synthesized"),
+    # The name differs from the board's, so the owner decided (2026-12-26).
+    _found("greenhouse", "tide", "Tide", False),
+    _found("ashby", "bumbleinc", "Bumble", False),
+    _found("ashby", "iwoca.co.uk", "iwoca", False),
+    _found("ashby", "krakentech", "Kraken Technologies", False),
+    _found("ashby", "relationrx", "Relation Therapeutics"),
+    _found("ashby", "tesslcareers", "Tessl"),
 )
 
 BOARDS: tuple[Board, ...] = (
