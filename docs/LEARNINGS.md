@@ -59,3 +59,8 @@
 **Assumed:** jobs abroad were dropped at collection, because `DataCollectionLeadAgent` drops them and a test proves it.
 **Actually:** production runs `agents/graphs/data_collection.py`, a second version of the same flow without the rule. Wellfound also stored every job as "UK", so no reader could tell.
 **Now:** both use `data_collection/gate.py`, and the test runs the graph's own step.
+
+## 2026-12-26: Settings in a file can expire (SPEC-002)
+**Assumed:** `railway.toml` would keep the health check and restart rules for good.
+**Actually:** Railway stops reading it on 2027-01-01, does not copy its values, and locks the dashboard fields while the file exists.
+**Now:** the file is gone and the values are in the dashboard. The backend README lists them.

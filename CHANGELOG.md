@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## 2026-12-26: maintenance release
+
+Live on 2026-12-26 with core commit `bf402e3`.
+
 ### Added
 - 50 more company boards, found by the board finder on the companies' own websites and confirmed by their feeds on 2026-12-26. The owner accepted six of them, whose names differ. The list now has 117. (SPEC-003)
 - The finder recognises Greenhouse jobs that a company shows on its own site (`gh_jid` in the link). (SPEC-003)
