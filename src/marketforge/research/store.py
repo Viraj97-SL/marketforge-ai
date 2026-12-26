@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
+from marketforge.connectors.adverts import shown_jobs
 from marketforge.memory.skill_rows import found_skills
 
 WINDOW_DAYS = 90  # adverts and papers from before that are left out
@@ -88,7 +89,7 @@ def demand(conn: Connection) -> dict[str, int]:
         text(f"""
             SELECT s.skill, COUNT(DISTINCT s.job_id) AS adverts
             FROM {found_skills(sqlite)} s
-            JOIN {_prefix(conn)}jobs j ON j.job_id = s.job_id
+            JOIN {shown_jobs(sqlite)} j ON j.job_id = s.job_id
             WHERE s.skill IN (:{", :".join(names)})
               AND COALESCE(j.posted_date, {scraped}) >= :since
             GROUP BY s.skill HAVING COUNT(DISTINCT s.job_id) >= :least

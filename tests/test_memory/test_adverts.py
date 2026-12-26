@@ -167,6 +167,55 @@ def test_gate_keeps_uk_adverts_only() -> None:
     assert [j.job_id for j in uk_adverts(jobs)] == ["j1", "j5", "j6", "j7", "j8"]
 
 
+@pytest.mark.parametrize(
+    ("place", "kept"),
+    [
+        *((p, True) for p in ("Croydon", "Luton", "St Albans", "Surrey", "Hertfordshire")),
+        *((p, False) for p in ("New Hampshire", "Lehi", "San Diego", "Dublin")),
+    ],
+)
+def test_wellfound_place_outside_the_big_cities(place: str, kept: bool) -> None:
+    job = _job(1, "wellfound", "https://wellfound.com/jobs/1-x", place)
+    assert bool(uk_adverts([job])) is kept
+
+
+def test_recruiter_address_that_names_another_country() -> None:
+    """The search text often gives no place. The adverts are then stored as "UK"."""
+    base = "https://www.harnham.com/job/1-ml-engineer"
+    jobs = [
+        _job(1, "recruiter_boards", f"{base}-ml-platform-usa/", "UK"),
+        _job(2, "recruiter_boards", f"{base}-london-2/", "UK"),
+        _job(3, "recruiter_boards", f"{base}-usa/", "London"),
+        _job(4, "recruiter_boards", f"{base}-fully-remote-usa/", "Remote"),
+    ]
+    assert [j.job_id for j in uk_adverts(jobs)] == ["j2", "j3"]
+
+
+def test_a_place_learned_later_replaces_the_general_one(engine: Engine) -> None:
+    for place in ("UK", "Leeds", "Bath"):
+        _store(_job(1, *ADVERTS[4], place))
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT location FROM jobs")).scalar() == "Leeds"
+
+
+def test_skill_pairs_and_research_topics_leave_out_other_pages(
+    client: TestClient, engine: Engine
+) -> None:
+    from marketforge.research import store
+
+    store_skills = postgres.JobStore().upsert_skills
+    adverts = [_job(n, "reed", "") for n in range(store.MIN_ADVERTS)]
+    pages = [_job(100 + n, *OTHER_PAGES[1]) for n in range(3)]
+    _store(*adverts, *pages)
+    topic = next(iter(store.TOPICS))
+    for job in adverts + pages:
+        store_skills(job.job_id, [(s, "tool", "gate1", 1.0) for s in (topic, "SQL")])
+    body = client.get("/api/v1/market/skill-matrix").json()
+    assert {count for row in body["matrix"] for count in row} == {store.MIN_ADVERTS}
+    with engine.connect() as conn:
+        assert store.demand(conn) == {topic: store.MIN_ADVERTS}
+
+
 async def test_the_production_graph_uses_the_gate(monkeypatch: pytest.MonkeyPatch) -> None:
     from marketforge.agents.graphs import data_collection as graph
 
@@ -187,7 +236,7 @@ TABLE_IN_CODE = re.compile(r"""["'](?:market\.)?jobs["']""")
     "path",
     ["api/main.py", "src/marketforge/cv/ats_scorer.py", "src/marketforge/cv/gap_analyser.py",
      "src/marketforge/agents/market_analysis/lead_agent.py",
-     "src/marketforge/agents/graphs/market_analysis.py"],
+     "src/marketforge/agents/graphs/market_analysis.py", "src/marketforge/research/store.py"],
 )  # fmt: skip
 def test_published_figures_do_not_read_the_raw_table(path: str) -> None:
     code = (Path(__file__).parents[2] / path).read_text(encoding="utf-8")

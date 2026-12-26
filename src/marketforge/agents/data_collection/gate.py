@@ -8,19 +8,22 @@ from collections.abc import Iterable
 import structlog
 
 from marketforge.connectors.adverts import is_single_advert
-from marketforge.connectors.places import is_outside_uk
-from marketforge.connectors.uk_location import Place, is_uk_place
+from marketforge.connectors.places import is_outside_uk, names_uk_place
 from marketforge.models.job import RawJob
 
 logger = structlog.get_logger(__name__)
 
+_NO_PLACE = {"UK", "Remote", "remote", "Hybrid", "hybrid"}  # as the recruiter agent stores it
 _ONLY_REMOTE = re.compile(r"(?:remote|work from home|[^\w])*", re.I)
 
 
 def _is_abroad(job: RawJob) -> bool:
     """On a UK board an unknown place is in the UK. Wellfound is worldwide, so there it is not."""
     if job.source == "wellfound" and not _ONLY_REMOTE.fullmatch(job.location or ""):
-        return not is_uk_place(Place(text=job.location))
+        return not names_uk_place(job.location)
+    if job.source == "recruiter_boards" and job.location in _NO_PLACE:
+        # No place was found in the text, but the address often names the country.
+        return is_outside_uk(re.sub(r"[\W_]+", " ", job.url or ""))
     return is_outside_uk(job.location)
 
 

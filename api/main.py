@@ -948,6 +948,7 @@ async def get_skill_matrix() -> dict:
                     SELECT js1.skill AS skill_a, js2.skill AS skill_b, COUNT(DISTINCT js1.job_id) AS co
                     FROM {skills_t} js1
                     JOIN {skills_t} js2 ON js1.job_id = js2.job_id AND js1.skill != js2.skill
+                    JOIN {shown_jobs(is_sqlite)} j ON j.job_id = js1.job_id
                     WHERE js1.skill IN :skills AND js2.skill IN :skills
                     GROUP BY js1.skill, js2.skill
                 """).bindparams(bindparam("skills", expanding=True)),

@@ -106,6 +106,22 @@ _NOT_A_CITY = re.compile(
 )
 
 
+_COUNTIES = "surrey|kent|essex|norfolk|suffolk|devon|dorset|cornwall|cumbria|somerset|sussex"
+_UK_TOWN = re.compile(
+    r"\b(?:"
+    + "|".join(sorted({*_LONDON_DISTRICTS, *_OTHER_NAMES, *_POSTCODE_AREAS.values()}))
+    + rf"|{_COUNTIES}|(?<!new )[a-z]+shire)\b",
+    re.I,
+)
+
+
+def names_uk_place(location: str) -> bool:
+    """True when a UK country, city, large town or county is named. Small towns are not known."""
+    return bool(
+        _UK_COUNTRY.search(location) or _names_uk_city(location) or _UK_TOWN.search(location)
+    )
+
+
 def is_outside_uk(location: str | None) -> bool:
     """True only when the place is known to be abroad. A UK option anywhere wins."""
     text = (location or "").strip()
