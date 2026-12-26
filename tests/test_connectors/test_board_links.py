@@ -5,7 +5,14 @@ from __future__ import annotations
 import pytest
 
 from marketforge.connectors.ats import Board
-from marketforge.connectors.board_links import careers_links, find_boards, same_site, web_url
+from marketforge.connectors.board_links import (
+    careers_links,
+    find_boards,
+    is_careers_address,
+    listing_links,
+    same_site,
+    web_url,
+)
 from marketforge.connectors.company_names import compare, compare_board_name
 
 HOME = "https://acme.test/"
@@ -24,6 +31,11 @@ def keys(markup: str, url: str = HOME) -> list[str]:
         ("https://boards.greenhouse.io/embed/job_board?for=acme", "greenhouse:acme"),
         ("https://boards.greenhouse.io/embed/job_board/js?for=acme&amp;b=1", "greenhouse:acme"),
         ("https://boards-api.greenhouse.io/v1/boards/acme/jobs", "greenhouse:acme"),
+        ("https://www.acme.test/jobs/acmeltd/ml-engineer/?gh_jid=49834", "greenhouse:acmeltd"),
+        (
+            "https://acme.test/careers/acmeltd/ml-engineer?a=1&amp;gh_jid=49834",
+            "greenhouse:acmeltd",
+        ),
         ("https://jobs.lever.co/acme/4f2a", "lever:acme"),
         ("https://api.lever.co/v0/postings/acme?mode=json", "lever:acme"),
         ("https://jobs.ashbyhq.com/acme/embed", "ashby:acme"),
@@ -73,6 +85,9 @@ def test_each_kind_of_link(link: str, key: str) -> None:
         "https://jobs.lever.co.evil.test/acme",
         "https://evil.test/?u=jobs.lever.co/acme",
         "https://jobs.lever.co/%2e%2e",
+        "https://acme.test/jobs/ml-engineer?gh_jid=49834",
+        "https://acme.test/jobs/acmeltd/ml-engineer",
+        "https://acme.test/blog/acmeltd/ml-engineer?gh_jid=49834",
     ],
 )
 def test_links_that_name_no_company(link: str) -> None:
@@ -111,6 +126,52 @@ def test_careers_links_stay_on_the_site_and_start_with_the_general_ones() -> Non
         "https://www.acme.test/team",
         "https://www.acme.test/careers/roles/ml-engineer",
     ]
+
+
+def test_the_page_that_lists_jobs_comes_first_and_translations_last() -> None:
+    markup = "".join(
+        f'<a href="{path}">{label}</a>'
+        for path, label in [
+            ("/es/careers", "Empleo"),
+            ("/careers/life-at-acme", "Life at Acme"),
+            ("/careers", "Careers"),
+            ("/about/careers/open-roles/", "See them"),
+            ("/company/careers/all", "Open opportunities"),
+            ("/gb/en/careers", "UK"),
+            ("/es/jobs", "Open roles"),
+        ]
+    )
+    assert careers_links(markup, HOME) == [
+        "https://acme.test/careers",
+        "https://acme.test/careers/life-at-acme",
+        "https://acme.test/about/careers/open-roles/",
+        "https://acme.test/company/careers/all",
+        "https://acme.test/gb/en/careers",
+        "https://acme.test/es/careers",
+        "https://acme.test/es/jobs",
+    ]
+    assert listing_links(markup, HOME) == [
+        "https://acme.test/about/careers/open-roles/",
+        "https://acme.test/company/careers/all",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://acme.test/careers", True),
+        ("https://acme.test/company/peak-careers/opportunities/", True),
+        ("https://acme.test/opportunities-acme/jobs", True),
+        ("https://careers.acme.test/", True),
+        ("https://acme.test/company/opportunities", True),
+        ("https://acme.test/team", False),
+        ("https://acme.test/skills/collaborate", False),
+        ("https://acme.test/apply/opportunities/opportunity/growth-programme/", False),
+        ("https://acme.test/blog/steve-jobs-and-me", False),
+    ],
+)
+def test_addresses_that_are_about_jobs(url: str, expected: bool) -> None:
+    assert is_careers_address(url) is expected
 
 
 def test_addresses() -> None:

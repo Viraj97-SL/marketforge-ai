@@ -1,8 +1,8 @@
 """
 Company boards checked against the live APIs.
 
-Every entry returned HTTP 200 on its `checked_on` date: 2026-12-24 for most, and
-2026-12-25 for the boards added by SPEC-003. This list is the first content of
+Every entry returned HTTP 200 on its `checked_on` date, from 2026-12-24 to
+2026-12-26. This list is the first content of
 market.company_boards, which decides what is read. Do not add a name without
 checking it: 28 of the 49 names in the previous list had never existed on the
 platform they were listed under, and nothing reported it.
@@ -32,6 +32,7 @@ Platform = Literal[
 _BOARD_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_-]|\.(?!\.)){0,63}")
 _DOMAIN = re.compile(r"(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}")
 _FIRST_CHECK, _SPEC_003_CHECK = date(2026, 12, 24), date(2026, 12, 25)
+_FINDER_CHECK = date(2026, 12, 26)
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,58 @@ def _wk(name: str, company: str, is_startup: bool = True) -> Board:
 def _sr(name: str, company: str, is_startup: bool = True) -> Board:
     return Board("smartrecruiters", name, company, is_startup, _SPEC_003_CHECK)
 
+
+def _found(platform: Platform, name: str, company: str, is_startup: bool = True) -> Board:
+    return Board(platform, name, company, is_startup, _FINDER_CHECK)
+
+
+# Found through the companies' own websites by the board finder on 2026-12-26.
+_FOUND: tuple[Board, ...] = (
+    _found("greenhouse", "bitbio", "bit.bio"),
+    _found("greenhouse", "cambridgeconsultantslimited", "Cambridge Consultants", False),
+    _found("greenhouse", "complyadvantage", "ComplyAdvantage", False),
+    _found("greenhouse", "dexory", "Dexory"),
+    _found("greenhouse", "dojo", "Dojo", False),
+    _found("greenhouse", "dojouk", "Dojo", False),
+    _found("greenhouse", "manygroup", "ManyPets", False),
+    _found("greenhouse", "riverlane", "Riverlane"),
+    _found("lever", "matillion", "Matillion", False),
+    _found("ashby", "accurx", "Accurx"),
+    _found("ashby", "aveni", "Aveni"),
+    _found("ashby", "basecamp-research", "Basecamp Research"),
+    _found("ashby", "beamery", "Beamery"),
+    _found("ashby", "checkout.com", "Checkout.com", False),
+    _found("ashby", "cytora.com", "Cytora"),
+    _found("ashby", "datatonic", "Datatonic"),
+    _found("ashby", "fractile", "Fractile"),
+    _found("ashby", "fundingcircle", "Funding Circle", False),
+    _found("ashby", "genomics", "Genomics"),
+    _found("ashby", "harmonic-security-inc", "Harmonic Security"),
+    _found("ashby", "humanoid", "Humanoid"),
+    _found("ashby", "hyperexponential", "hyperexponential"),
+    _found("ashby", "lumai", "Lumai"),
+    _found("ashby", "marshmallow", "Marshmallow"),
+    _found("ashby", "mistral.ai", "Mistral AI", False),
+    _found("ashby", "oaknorth", "OakNorth", False),
+    _found("ashby", "orbital", "Orbital"),
+    _found("ashby", "paddle", "Paddle", False),
+    _found("ashby", "permutive", "Permutive"),
+    _found("ashby", "plumerai", "Plumerai"),
+    _found("ashby", "Snyk", "Snyk", False),
+    _found("ashby", "sophos", "Sophos", False),
+    _found("ashby", "sparta-commodities", "Sparta Commodities"),
+    _found("ashby", "sylvera", "Sylvera"),
+    _found("ashby", "truelayer", "TrueLayer", False),
+    _found("ashby", "wayflyer", "Wayflyer"),
+    _found("workable", "brainomix-2", "Brainomix"),
+    _found("workable", "winnow", "Winnow"),
+    _found("recruitee", "adarga", "Adarga"),
+    _found("recruitee", "greyparrotai", "Greyparrot"),
+    _found("teamtailor", "careers.automata.tech", "Automata"),
+    _found("teamtailor", "careers.satalia.com", "Satalia", False),
+    _found("teamtailor", "nplan", "nPlan"),
+    _found("teamtailor", "synthesized", "Synthesized"),
+)
 
 BOARDS: tuple[Board, ...] = (
     # Greenhouse
@@ -150,6 +203,7 @@ BOARDS: tuple[Board, ...] = (
     _sr("Ubisoft2", "Ubisoft", False),
     _sr("Version1", "Version 1", False),
     _sr("Wise", "Wise", False),
+    *_FOUND,
 )
 
 _LEGAL_SUFFIXES = frozenset({"ltd", "limited", "plc", "inc", "llc"})

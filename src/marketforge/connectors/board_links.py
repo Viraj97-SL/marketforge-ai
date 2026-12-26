@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Iterator
 from typing import NamedTuple
 from urllib.parse import parse_qs, urljoin, urlsplit
 
@@ -75,6 +76,27 @@ _CAREERS = re.compile(
     r"we(?:'|’|[ _-]a)re[ _-]hiring|hiring|open[ _-](?:roles|positions)|opportunities)\b",
     re.I,
 )
+# A link to the list of jobs itself, by its text or by the end of its address.
+_LISTING_TEXT = re.compile(
+    r"\b(?:open (?:roles|positions|opportunities|jobs)|vacancies|(?:current|job) openings"
+    r"|(?:all|view|see|search|browse|explore)\b.{0,15}\b(?:jobs|roles|positions|openings))\b",
+    re.I,
+)
+_LISTING_PATH = re.compile(
+    r"/(?:jobs|(?:[a-z]+-)?(?:vacancies|openings)|open-(?:roles|positions|opportunities|jobs))/?$",
+    re.I,
+)
+_CAREERS_SEGMENT = re.compile(
+    r"(?:[a-z0-9]+-){0,2}(?:careers?|jobs?|vacancies|openings|open-roles|open-positions)"
+    r"|(?:careers|jobs)-at-[a-z0-9-]+|join-(?:us|our-team)|work-(?:with|for)-us",
+    re.I,
+)
+# A page in another language: /es/careers, but not /gb/en/careers.
+_TRANSLATED = re.compile(r"^/(?!(?:en|gb|uk|us|eu)\b)[a-z]{2}(?:-[a-z]{2})?/", re.I)
+# Greenhouse jobs shown on the company's own site: /jobs/{board}/{title}/?gh_jid=123
+_GREENHOUSE_ON_SITE = re.compile(
+    r"/(?:jobs|careers)/([a-z0-9]+)/[^/?#]+/?\?(?:[^#]*&)?gh_jid=\d+", re.I
+)
 
 
 def _board(platform: Platform, name: str) -> Board | None:
@@ -99,6 +121,8 @@ def _by_subdomain(host: str) -> Board | None:
 
 
 def _by_path(host: str, target: str) -> Board | None:
+    if on_site := _GREENHOUSE_ON_SITE.match(target):
+        return _board("greenhouse", on_site[1])  # a guess, which the feed has to confirm
     for rule in _PATH_RULES:
         if not rule.host.fullmatch(host) or not (found := rule.path.match(target)):
             continue
@@ -155,16 +179,49 @@ def web_url(page_url: str, link: str) -> str | None:
     return url if parts.scheme in {"http", "https"} and parts.hostname else None
 
 
-def careers_links(markup: str, page_url: str) -> list[str]:
-    """Links to the company's own careers pages, most general first."""
+def is_careers_address(url: str) -> bool:
+    """Whether the address itself says that a page is about jobs at the company."""
+    parts = urlsplit(url)
+    if (parts.hostname or "").split(".")[0] in {"careers", "career", "jobs"}:
+        return True
+    segments = parts.path.rstrip("/").split("/")
+    return segments[-1].lower() == "opportunities" or any(
+        _CAREERS_SEGMENT.fullmatch(segment) for segment in segments
+    )
+
+
+def _own_links(markup: str, page_url: str) -> Iterator[tuple[str, str]]:
+    """(address, text) of the links to other pages of the same site."""
     domain = site_domain(page_url)
-    links: dict[str, int] = {}
     for anchor in BeautifulSoup(markup, "html.parser").find_all("a", href=True):
         url = web_url(page_url, str(anchor["href"]))
         if url is None or not same_site(url, domain) or url == page_url.partition("#")[0]:
             continue
-        parts = urlsplit(url)
-        label = anchor.get_text(" ", strip=True)[:80]
-        if _CAREERS.search(f"{parts.hostname}{parts.path}") or _CAREERS.search(label):
-            links.setdefault(url, parts.path.rstrip("/").count("/"))
-    return sorted(links, key=lambda url: links[url])
+        yield url, anchor.get_text(" ", strip=True)[:80]
+
+
+def _general_first(url: str) -> tuple[bool, int]:
+    path = urlsplit(url).path
+    return _TRANSLATED.match(path) is not None, path.rstrip("/").count("/")
+
+
+def careers_links(markup: str, page_url: str) -> list[str]:
+    """Links to the company's own careers pages, most general first and translations last."""
+    links = {
+        url: None
+        for url, label in _own_links(markup, page_url)
+        if _CAREERS.search(f"{urlsplit(url).hostname}{urlsplit(url).path}")
+        or _CAREERS.search(label)
+    }
+    return sorted(links, key=_general_first)
+
+
+def listing_links(markup: str, page_url: str) -> list[str]:
+    """Links that seem to lead to the list of open jobs, without translated pages."""
+    links = {
+        url: None
+        for url, label in _own_links(markup, page_url)
+        if (_LISTING_TEXT.search(label) or _LISTING_PATH.search(urlsplit(url).path))
+        and not _TRANSLATED.match(urlsplit(url).path)
+    }
+    return sorted(links, key=_general_first)

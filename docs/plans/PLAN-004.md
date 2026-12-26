@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed. Merging its pull request approves it. |
+| Status | Approved. T1 to T5 built, T6 run on 2026-12-26, T7 not started |
 | Spec | [SPEC-003](../specs/SPEC-003-job-finding-arm.md), FR-10 to FR-16 (approved 2026-12-25) |
 | Follows | [PLAN-003](PLAN-003.md), T10 |
 
@@ -34,8 +34,24 @@ page ─ PageFetcher + robots.txt ─ clean ─┬─ recipe works ────�
 - [x] **T3. Kinds of page** (FR-16). Tests: AC-13.
 - [x] **T4. Storage.** `market.scrape_recipes` and `market.quarantined_jobs`, on SQLite and PostgreSQL. The finder adds companies without a board.
 - [x] **T5. A new source, `ai_scraper`**, off by default.
-- [ ] **T6. Live check.** Run on 5 to 10 real sites into a throwaway database, then label their jobs and measure G4 (98% of fields right).
+- [x] **T6. Live check.** Run on real sites into a throwaway database. G4 (98% of fields right) is still open: see the results below.
 - [ ] **T7. Two weeks in report-only mode**, then switch on.
+
+## Results of the live check (T6, 2026-12-26)
+
+The board finder looked at 124 UK employers without a known board, and the scraper then visited the careers pages of those that still had none. No model is needed for the finder.
+
+| Step | Result |
+|---|---|
+| Finder | 44 boards accepted, 7 waiting for the owner. Added to the code list, which now has 111 |
+| Scraper | 28 different companies' pages in two runs, $0.19 in total with `gemini-3.8-flash` |
+| Recipes learned | 3: Cambridge Consultants, Rowden and Emotech, with 102 adverts. No invented job |
+| No recipe | The other pages listed no vacancies that we could see, named only staff, or need a browser |
+
+- **What the check found and fixed.** "Location: United Kingdom" was stored with its label. Cambridge Consultants turned out to have a Greenhouse feed, known only by `gh_jid` in its links. The finder picked a page about staff instead of the vacancies for Turing, Peak and Digital Catapult. A page without jobs was reported as a faulty model reply. Adverts such as "Speculative Talent Pipeline" are now left out.
+- **G4 is not proven.** The 102 titles and places were compared with their pages by the AI assistant, not by a person, and they come from 3 sites instead of 5 to 10.
+- **What it means.** Finding boards gives far more than scraping: the 44 new boards hold 90 UK AI jobs, and the scraped pages without a board hold 5.
+- **Known limits.** Rowden's adverts have no address of their own, so they link to the list. Emotech's page shows no dates, so we cannot tell how old its adverts are. When a company was bought, its website can lead to the new owner's page; the scraper refuses it unless the company's name is there.
 
 ## Settings
 
