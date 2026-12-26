@@ -120,6 +120,9 @@ class ApiSettings(BaseSettings):
     rate_metrics_per_minute: int = Field(default=10,  ge=1)
     rate_other_per_minute:   int = Field(default=100, ge=1)
     rate_mcp_per_minute:     int = Field(default=300, ge=1)
+    # MCP requests answered at once, over all callers. The database allows 15 connections
+    # in all, so the website always keeps most of them.
+    mcp_max_active:          int = Field(default=4, ge=1)
 
     # The market tools for Claude at /mcp (SPEC-008). false makes the address answer 404.
     mcp_enabled: bool = Field(default=True, validation_alias="MCP_ENABLED")

@@ -22,7 +22,8 @@ _LEGAL_TAIL = re.compile(r"[\s,]+(?:ltd|limited|plc|inc|llc)\.?$", re.I)
 _COUNTER = re.compile(r"[-_]\d{1,2}$")
 
 
-def _key(name: str) -> str:
+def name_key(name: str) -> str:
+    """A company name without its legal form, so that "Acme Ltd" and "ACME Limited" are equal."""
     previous = ""
     while name != previous:
         previous, name = name, _TAIL.sub("", _LEGAL_TAIL.sub("", name.strip()))
@@ -31,7 +32,7 @@ def _key(name: str) -> str:
 
 def compare(company: str, found: str) -> Likeness:
     """How a company's name relates to a name found on a job board."""
-    ours, theirs = _key(company), _key(found)
+    ours, theirs = name_key(company), name_key(found)
     if not ours or not theirs:
         return "different"
     if ours == theirs:

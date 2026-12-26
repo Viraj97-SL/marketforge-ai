@@ -38,6 +38,11 @@ class SkillTrends(NamedTuple):
 NO_TRENDS = SkillTrends([], [], {})
 
 
+def _not_merged(prefix: str) -> str:
+    """SQL for job_weeks w: leaves out copies. Their weeks are also stored under the kept job."""
+    return f"w.job_id NOT IN (SELECT job_id FROM {prefix}jobs WHERE merged_into IS NOT NULL)"
+
+
 def _as_date(value: object) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
 
@@ -48,7 +53,7 @@ def _skill_counts(conn: Connection, prefix: str, week: date) -> dict[str, int]:
             SELECT js.skill, COUNT(DISTINCT js.job_id)
             FROM {found_skills(not prefix)} js
             JOIN {prefix}job_weeks w ON w.job_id = js.job_id
-            WHERE w.week_start = :week
+            WHERE w.week_start = :week AND {_not_merged(prefix)}
             GROUP BY js.skill
         """),
         {"week": str(week)},
@@ -82,8 +87,8 @@ def _comparable_weeks(conn: Connection, prefix: str, week: date) -> tuple[_Week,
     rows = conn.execute(
         text(f"""
             SELECT week_start, COUNT(DISTINCT job_id)
-            FROM {prefix}job_weeks
-            WHERE week_start <= :week
+            FROM {prefix}job_weeks w
+            WHERE week_start <= :week AND {_not_merged(prefix)}
             GROUP BY week_start ORDER BY week_start DESC LIMIT 2
         """),
         {"week": str(week)},
@@ -118,7 +123,7 @@ def _role_counts(conn: Connection, prefix: str, week: date) -> dict[str, int]:
             SELECT j.role_category, COUNT(DISTINCT j.job_id)
             FROM {prefix}jobs j
             JOIN {prefix}job_weeks w ON w.job_id = j.job_id
-            WHERE w.week_start = :week AND j.role_category IS NOT NULL
+            WHERE w.week_start = :week AND j.role_category IS NOT NULL AND j.merged_into IS NULL
             GROUP BY j.role_category
         """),
         {"week": str(week)},

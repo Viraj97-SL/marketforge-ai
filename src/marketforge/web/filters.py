@@ -23,6 +23,7 @@ RoleFilter = RoleCategory | _NoFilter
 LevelFilter = ExperienceLevel | _NoFilter
 WorkModelFilter = WorkModel | _NoFilter
 WeekFilter = date | Literal["latest"]
+StatusFilter = Literal["open", "closed", "all"]
 
 LocationFilter = Annotated[str, Field(max_length=100, pattern=_PRINTABLE)]
 SourceFilter = Annotated[str, Field(max_length=50, pattern=_PRINTABLE)]

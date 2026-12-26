@@ -1,0 +1,12 @@
+{
+  "name": "marketforge",
+  "description": "MarketForge AI for Claude",
+  "owner": { "name": "Viraj Bulugahapitiya" },
+  "plugins": [
+    {
+      "name": "marketforge",
+      "source": "./claude-plugin",
+      "description": "Real figures about UK AI and machine learning jobs, with two skills."
+    }
+  ]
+}

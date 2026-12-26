@@ -18,7 +18,14 @@ from marketforge.agents.data_collection.source_health import (
     record_problem,
     record_status,
 )
-from marketforge.connectors.ats import Board, board_url, decode, parse_board, smartrecruiters
+from marketforge.connectors.ats import (
+    Board,
+    board_url,
+    decode,
+    listed_ids,
+    parse_board,
+    smartrecruiters,
+)
 from marketforge.connectors.ats.common import each_posting
 from marketforge.memory.company_boards import Check
 from marketforge.models.job import RawJob
@@ -44,13 +51,17 @@ def _is_gone(exc: Exception) -> bool:
 
 
 async def fetch_board(
-    client: httpx.AsyncClient, board: Board, checks: dict[str, Check] | None = None
+    client: httpx.AsyncClient,
+    board: Board,
+    checks: dict[str, Check] | None = None,
+    listed: dict[str, frozenset[str]] | None = None,
 ) -> list[RawJob] | None:
     """
     UK AI/ML jobs on one board, or None when it could not be read.
 
     `checks` notes whether the board still exists. A 503 or a SmartRecruiters
     reply without jobs does not tell, so nothing is noted (SPEC-003 FR-8).
+    `listed` gets the ID of every posting on a board that was read in full.
     """
     noted = checks if checks is not None else {}
     try:
@@ -61,7 +72,9 @@ async def fetch_board(
             return found
         resp = await client.get(board_url(board))
         resp.raise_for_status()
-        jobs = parse_board(board, decode(board, resp.content))
+        payload = decode(board, resp.content)
+        jobs = parse_board(board, payload)
+        ids = listed_ids(board, payload)
     except Exception as exc:  # whatever one board does must not stop the others
         _failed(exc, board)
         if _is_gone(exc):
@@ -69,6 +82,8 @@ async def fetch_board(
         return None
     record_status(resp.status_code, board.key)
     noted[board.key] = "ok"
+    if listed is not None and ids is not None:
+        listed[board.key] = ids
     return jobs
 
 

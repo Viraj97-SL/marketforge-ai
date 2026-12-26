@@ -30,6 +30,7 @@ from marketforge.connectors.ats import BOARDS, Board, has_board
 from marketforge.connectors.career_page import parse_career_page
 from marketforge.connectors.ids import stable_job_id
 from marketforge.connectors.page_fetcher import PageFetcher
+from marketforge.memory.closed_jobs import note_boards
 from marketforge.memory.company_boards import Check, active_boards
 from marketforge.models.job import RawJob
 
@@ -189,6 +190,7 @@ class ATSDirectDeepAgent(DeepAgent):
         boards: tuple[Board, ...] = plan["boards"]
         limit = asyncio.Semaphore(_ATS_CONCURRENCY)
         checks: dict[str, Check] = {}
+        listed: dict[str, frozenset[str]] = {}
         async with httpx.AsyncClient(
             timeout=_ATS_TIMEOUT_S, transport=_ATS_TRANSPORT,
             headers={"User-Agent": "MarketForgeBot/0.1"},
@@ -196,10 +198,11 @@ class ATSDirectDeepAgent(DeepAgent):
 
             async def fetch(board: Board) -> list[RawJob] | None:
                 async with limit:
-                    return await fetch_board(client, board, checks)
+                    return await fetch_board(client, board, checks, listed)
 
             results = await asyncio.gather(*[fetch(board) for board in boards])
         await follow_up(checks)
+        note_boards(boards, listed)
 
         jobs = [job for found in results if found for job in found]
         yield_map = {b.key: len(found) for b, found in zip(boards, results) if found is not None}

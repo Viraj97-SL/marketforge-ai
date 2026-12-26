@@ -315,3 +315,41 @@ class TestAddress:
         async with http() as web:
             await web.post(URL, json=self.ASK, headers=self.HEADERS)
             assert (await web.post(URL, json=self.ASK, headers=self.HEADERS)).status_code == 429
+
+
+def test_many_callers_cannot_take_the_whole_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anyone may connect, so requests over the limit wait, and then get "busy"."""
+    monkeypatch.setattr(mcp_server, "MAX_WAIT_S", 0.05)
+    endpoint = mcp_server.McpEndpoint(main.mcp_endpoint._server, max_active=2)
+    active, most = 0, 0
+    release = asyncio.Event()
+
+    async def slow(scope: Any, receive: Any, send: Any) -> None:
+        nonlocal active, most
+        active += 1
+        most = max(most, active)
+        await release.wait()
+        active -= 1
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b""})
+
+    async def ask() -> int:
+        found: list[int] = []
+
+        async def send(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                found.append(message["status"])
+
+        scope = {"type": "http", "method": "POST", "path": "/mcp", "headers": []}
+        await endpoint(scope, None, send)  # type: ignore[arg-type]
+        return found[0]
+
+    async def go() -> tuple[list[int], int]:
+        endpoint._app = slow
+        waiting = [asyncio.create_task(ask()) for _ in range(5)]
+        await asyncio.sleep(0.3)
+        release.set()
+        return sorted(await asyncio.gather(*waiting)), await ask()
+
+    assert asyncio.run(go()) == ([200, 200, 503, 503, 503], 200)
+    assert most == 2

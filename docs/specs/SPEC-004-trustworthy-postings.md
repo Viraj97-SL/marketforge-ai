@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Approved (2026-12-25), with the recommended answers in section 11. Plan: [PLAN-005](../plans/PLAN-005.md) |
+| Status | Closed (2026-12-26). Built: records, pay rule, backfill, merging, closing and `status`. Dropped: FR-4 and FR-5 as written, FR-7, FR-9, FR-14, FR-15. See [PLAN-005](../plans/PLAN-005.md) |
 | Owner | Viraj |
 | Created / Updated | 2026-12-24 |
 | Related | [SPEC-001](SPEC-001-repair-collection-and-models.md), SPEC-005 (crawler hardening, separate) |
@@ -173,9 +173,9 @@ Rollback: set `POSTINGS_METHOD=1`, which leaves out `split_from` rows and counts
 
 | Requirement | Acceptance criteria | Planned tests | Status |
 |---|---|---|---|
-| FR-1, FR-2, FR-8 to FR-10 | AC-1, AC-2, AC-9 to AC-11 | `tests/test_graphs/test_posting_merge.py`, `tests/test_connectors/test_board_dedup.py` | Records built (`tests/test_memory/test_job_records.py`), merging not started |
-| FR-3 to FR-5, FR-19 | AC-3 to AC-5, AC-21 | `tests/test_agents/test_weekly_method.py` | Weekly records and method version built, trends not started |
-| FR-6, FR-7, NFR-1 to NFR-3, NFR-5 | AC-2, AC-6 to AC-8 | `tests/test_connectors/test_link_check.py` | Not started |
+| FR-1, FR-2, FR-8 to FR-10 | AC-1, AC-2, AC-9 to AC-11 | `tests/test_memory/test_job_records.py`, `tests/test_memory/test_job_upkeep.py` | Built, without splitting by city (FR-9) |
+| FR-3 to FR-5, FR-19 | AC-3 to AC-5, AC-21 | `tests/test_agents/test_weekly_method.py` | Weekly records and method version built, method 2 dropped |
+| FR-6, FR-7, NFR-1 to NFR-3, NFR-5 | AC-2, AC-6 to AC-8 | `tests/test_memory/test_job_upkeep.py` | Closing built, link checks (FR-7) dropped |
 | FR-11 to FR-13 | AC-12 to AC-15 | `tests/test_nlp/test_pay_rule.py` | Rule built, recorded only until method 2 |
-| FR-14 to FR-16 | AC-16 to AC-18 | `tests/test_api_postings.py` | Not started |
+| FR-14 to FR-16 | AC-16 to AC-18 | `tests/test_memory/test_job_upkeep.py` | `status` built (FR-16), the others dropped |
 | FR-17, FR-18, NFR-4, NFR-6 | AC-19, AC-20 | `tests/test_memory/test_migrations.py`, `tests/test_memory/test_backfill.py` | Built |

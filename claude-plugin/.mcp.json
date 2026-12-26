@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "marketforge": {
+      "type": "http",
+      "url": "https://marketforge-backend.up.railway.app/mcp"
+    }
+  }
+}

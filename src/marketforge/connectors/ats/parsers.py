@@ -205,6 +205,27 @@ _PARSERS: dict[str, Callable[[dict[str, Any], Board], RawJob | None]] = {
 }
 
 
+# Systems whose reply is the full list, with the start of our job IDs and the ID's field.
+FULL_LISTS = {"greenhouse": ("gh_", "id"), "lever": ("lv_", "id"), "ashby": ("ash_", "id")}
+
+
+def listed_ids(board: Board, payload: Any) -> frozenset[str] | None:
+    """
+    Our IDs of every posting on the board, before any filter for the UK or AI.
+
+    None when the reply cannot prove that a job is gone: the system is not in
+    FULL_LISTS, the board is empty, or a posting has no ID.
+    """
+    if board.platform not in FULL_LISTS:
+        return None
+    prefix, field = FULL_LISTS[board.platform]
+    key = _LIST_KEYS.get(board.platform)
+    postings = payload if key is None else payload.get(key)
+    if not postings or not all(isinstance(p, dict) and p.get(field) for p in postings):
+        return None
+    return frozenset(f"{prefix}{posting[field]}" for posting in postings)
+
+
 def parse_board(board: Board, payload: Any) -> list[RawJob]:
     """
     UK AI/ML jobs from one decoded board reply.

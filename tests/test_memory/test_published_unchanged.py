@@ -46,10 +46,22 @@ def _published_before() -> dict[str, Any]:
     return before
 
 
+def _published_now(week: Db) -> dict[str, Any]:
+    """Without `status` and `closed_on`, which the job list has since 2026-12-26 (FR-16)."""
+    now = scenario.published(*week)
+    _, body = now["replies"]["jobs?page_size=100"]
+    body["jobs"] = [
+        {name: value for name, value in job.items() if name not in ("status", "closed_on")}
+        for job in body["jobs"]
+    ]
+    body["jobs"].sort(key=json.dumps)
+    return now
+
+
 def test_everything_published_is_the_same_as_before(week: Db) -> None:
     before = _published_before()
     scenario.analyse()
-    assert scenario.published(*week) == before
+    assert _published_now(week) == before
 
 
 def test_the_backfill_and_its_undo_publish_the_same_too(week: Db) -> None:
@@ -66,11 +78,11 @@ def test_the_backfill_and_its_undo_publish_the_same_too(week: Db) -> None:
     before = _published_before()
     assert backfill.run(engine, "b").changes["jobs: filled in"] == len(before["jobs"])
     scenario.analyse()
-    assert scenario.published(*week) == before
+    assert _published_now(week) == before
     undone, kept = backfill.Writer(engine).undo("b")
     assert (undone > 0, kept) == (True, 0)
     scenario.analyse()
-    assert scenario.published(*week) == before
+    assert _published_now(week) == before
 
 
 def test_the_new_records_do_see_the_difference(week: Db) -> None:
