@@ -463,7 +463,6 @@ after 60 days without activity in the repository; turn it on again under Actions
 | `GET` | `/api/v1/market/entry-level/company-mix` | Company-type mix hiring entry-level AI/ML roles |
 | `POST` | `/api/v1/career/analyse` | SBERT match + Gemini 3.8 Flash career narrative (5 req/min, 20/day) |
 | `POST` | `/api/v1/career/cv-analyse` | ATS score + GDPR-compliant gap plan (3 req/hour) |
-| `GET` | `/api/v1/pipeline/runs` | Pipeline execution history |
 | `POST` | `/mcp` | Market tools for Claude (MCP). `MCP_ENABLED=false` switches them off |
 | `GET` | `/metrics` | Prometheus metrics. 404 unless `METRICS_TOKEN` is set and sent as a bearer token |
 
