@@ -12,6 +12,8 @@
 
 > Live at **[www.marketforge.digital](https://www.marketforge.digital)**
 
+![The Overview page: headline, live figures and a video of London at dawn](https://raw.githubusercontent.com/Viraj97-SL/marketforge-frontend/master/docs/screenshots/overview.jpg)
+
 ---
 
 ## What Is This?
@@ -35,9 +37,23 @@ It is **not** a job board or a CV-matching app. It is a market intelligence engi
 | **LLM evaluation** | Labelled cases, 95% intervals and floors in CI ([report](docs/evals/REPORT.md)) |
 | **Tracing** | Pipeline runs can be traced in LangSmith. Always off in the API |
 
+### What It Looks Like
+
+Taken from the live site on 27 December 2026. More in the [frontend README](https://github.com/Viraj97-SL/marketforge-frontend#screenshots).
+
+| Market: what adverts pay | Market: entry-level adverts |
+|---|---|
+| ![Dots stacked by salary, with the median at £75,000](https://raw.githubusercontent.com/Viraj97-SL/marketforge-frontend/master/docs/screenshots/market-pay.jpg) | ![Dots grouped by seniority, with 20 at entry level](https://raw.githubusercontent.com/Viraj97-SL/marketforge-frontend/master/docs/screenshots/market-first-jobs.jpg) |
+| **Skills: which skills appear together** | **Salary: spread of stated pay** |
+| ![Matrix of skills that appear in the same adverts](https://raw.githubusercontent.com/Viraj97-SL/marketforge-frontend/master/docs/screenshots/skills.jpg) | ![Salary histogram and the 26-week median](https://raw.githubusercontent.com/Viraj97-SL/marketforge-frontend/master/docs/screenshots/salary.jpg) |
+
 ---
 
 ## Recent Updates
+
+### 2026-12-27 — New look for the dashboard
+
+- The Overview page has new photos, videos and scroll movement, and the Market page has a dot story written from live figures. Details are in the [frontend README](https://github.com/Viraj97-SL/marketforge-frontend#recent-updates).
 
 ### 2026-12-26 — Maintenance release
 
